@@ -1829,7 +1829,6 @@ FodyWeavers.xsd
 # Recommended: Go.AllowList.gitignore
 
 # Ignore everything
-*
 
 # But not these files...
 !/.gitignore
@@ -4660,7 +4659,6 @@ inc/
 
 # Ignore all JENKINS_HOME except jobs directory, root xml config, and
 # .gitignore file.
-/*
 !/jobs
 !/.gitignore
 !/*.xml
@@ -7354,3 +7352,6 @@ tags
 result
 result-*
 .idea/
+
+# Local KROK Harness state
+/.krok/
