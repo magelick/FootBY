@@ -7355,3 +7355,9 @@ result-*
 
 # Local KROK Harness state
 /.krok/
+
+# Keep the frontend dependency lockfile in Git
+!/frontend/package-lock.json
+
+# Keep the example environment file in Git
+!/.env.example
