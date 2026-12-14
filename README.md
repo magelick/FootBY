@@ -1,6 +1,6 @@
 # FootBY
 
-Подготовка зависимостей для FootBY Core. Код приложения и тесты ещё не добавлены.
+Основа backend FootBY Core по BE-01: аккаунты, сессионная авторизация, роли и OpenAPI.
 
 ## Backend (Python 3.13)
 
@@ -31,3 +31,17 @@ docker compose ps
 ```
 
 Файл `.env` не добавляется в Git. База доступна только на `127.0.0.1:55432` и хранит данные в отдельном Docker volume.
+
+## Backend BE-01
+
+Для запуска задайте `FOOTBY_SECRET_KEY` как случайный секрет, а также `FOOTBY_DB_PASSWORD` для PostgreSQL. Без пароля БД используется локальный SQLite; в CI он создаётся в памяти. Для отправки писем настройте `FOOTBY_EMAIL_HOST`, `FOOTBY_EMAIL_PORT`, `FOOTBY_EMAIL_USER`, `FOOTBY_EMAIL_PASSWORD`, `FOOTBY_EMAIL_TLS` и `FOOTBY_FROM_EMAIL`. По умолчанию используется SMTP, токены не выводятся в консоль.
+
+```sh
+export FOOTBY_SECRET_KEY='replace-with-a-random-local-secret'
+backend/.venv/bin/python backend/manage.py migrate
+backend/.venv/bin/python backend/manage.py runserver
+```
+
+API находится под `/api/v1/`: `auth/csrf`, `auth/register`, `auth/verify-email`, `auth/login`, `auth/logout`, `auth/password-reset`, `auth/password-reset/confirm`, `me`, `me/roles`, `me/role-context`, `me/email-change`, `me/email-change/confirm`, `users/{id}`. Схема OpenAPI: `/api/v1/schema/`. Для изменяющих запросов браузер должен отправлять CSRF-токен из `auth/csrf` в заголовке `X-CSRFToken`.
+
+Google/OAuth-вход в BE-01 не включён: доступность провайдера и безопасный сценарий доказательства владения ещё не подтверждены. Таблица `AuthIdentity` подготовлена, но публичных маршрутов создания или привязки нет. Совпадение имени или email не привязывает провайдера автоматически.
