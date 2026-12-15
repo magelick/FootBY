@@ -1,3 +1,4 @@
+import { CoachInbox, CoachDecision, TeamCoaches } from "../features/coaches";
 import {
   TeamsList,
   TeamDetail,
@@ -156,6 +157,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
               role === "coach" ? "teams" : "children",
               role === "coach" ? "Команды" : "Ребёнок",
             ],
+            ...(role === "coach" ? [["invitations", "Тренеры"]] : []),
             ["access", "Доступы"],
             ["notifications", "Уведомления"],
             ["settings", "Настройки"],
@@ -169,6 +171,30 @@ function Workspace({ user, role }: { user: User; role: Role }) {
       <main id="main" tabIndex={-1}>
         {change.error && <Alert>{change.error.message}</Alert>}
         <Routes>
+          <Route
+            path="invitations"
+            element={role === "coach" ? <CoachInbox /> : <Denied />}
+          />
+          <Route
+            path="invitations/:lifecycleId"
+            element={
+              role === "coach" ? (
+                <CoachDecision kind="invitations" />
+              ) : (
+                <Denied />
+              )
+            }
+          />
+          <Route
+            path="transfers/:lifecycleId"
+            element={
+              role === "coach" ? <CoachDecision kind="transfers" /> : <Denied />
+            }
+          />
+          <Route
+            path="teams/:teamId/coaches"
+            element={role === "coach" ? <TeamCoaches /> : <Denied />}
+          />
           <Route
             index
             element={

@@ -12,8 +12,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from assessments.models import Assessment
+from core.access import processing_current
 from parent_access.models import PlayerAccessRequest
-from players.api import PlayerSerializer, active_basis
+from players.api import PlayerSerializer
 
 from . import services
 from .models import OwnershipTransfer, Team, TeamCoach, TeamEvent, TeamPlayer
@@ -28,7 +29,7 @@ def lawful_members(team):
     return [
         row
         for row in TeamPlayer.objects.filter(team=team, status="active", left_at__isnull=True).select_related("player")
-        if active_basis(team.pk, row.player_id, "profile")
+        if processing_current(team.pk, row.player_id, "profile")
     ]
 
 
@@ -86,7 +87,7 @@ class Dashboard(APIView):
             raise PermissionDenied("Team is restricted")
         roster = lawful_members(team)
         names = {row.player_id: f"{row.player.first_name} {row.player.last_name}".strip() for row in roster}
-        allowed = [player_id for player_id in names if active_basis(team.pk, player_id, "assessment")]
+        allowed = [player_id for player_id in names if processing_current(team.pk, player_id, "assessment")]
         latest = (
             Assessment.objects.filter(team_id=team.pk, player_id__in=allowed, version__status="approved")
             .filter(Q(status="draft") | Q(status="published", is_current=True))
@@ -145,6 +146,6 @@ class PlayerPreview(APIView):
             status="active",
             left_at__isnull=True,
         )
-        if not active_basis(team.pk, player_id, "profile"):
+        if not processing_current(team.pk, player_id, "profile"):
             raise Http404
         return Response({**PlayerSerializer(row.player).data, "team_id": str(team.pk), "team_name": team.name})

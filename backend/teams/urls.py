@@ -2,8 +2,11 @@ from django.urls import path
 
 from . import views
 from .frontend import Dashboard, PlayerPreview, RemoveAssistant
+from .lifecycle import LifecycleDetail, TransferDetail
 
 urlpatterns = [
+    path("coach-invitations/<uuid:lifecycle_id>", LifecycleDetail.as_view()),
+    path("ownership-transfers/<uuid:lifecycle_id>", TransferDetail.as_view()),
     path("me/coach-invitations", views.IncomingInvitationsView.as_view()),
     path("me/ownership-transfers", views.IncomingTransfersView.as_view()),
     path("teams", views.TeamsView.as_view()),

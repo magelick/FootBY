@@ -36,7 +36,9 @@ def register(email, role):
         {"email": email, "password": PASSWORD, "first_name": "Synthetic", "last_name": "Adult"},
         201,
     )
-    token = mail.outbox[-1].body.split(": ")[-1]
+    from urllib.parse import parse_qs, urlsplit
+
+    token = parse_qs(urlsplit(mail.outbox[-1].body.split()[-1]).fragment)["token"][0]
     post(client, "/api/v1/auth/verify-email", {"token": token})
     post(client, "/api/v1/auth/login", {"email": email, "password": PASSWORD})
     post(client, "/api/v1/me/roles", {"role": role}, 201)

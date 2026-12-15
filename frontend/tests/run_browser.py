@@ -56,7 +56,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         seed += """
 from teams.services import create_team, invite, resolve_invitation
 from tests.test_fe03 import child
@@ -74,6 +74,15 @@ foreign=CustomUser.objects.get(email='teams-other@example.test')
 create_team(foreign,{'name':'Foreign private team','birth_year':2013})
 paging=CustomUser.objects.get(email='paging@example.test')
 for i in range(25): create_team(paging,{'name':f'Page {i:02}','birth_year':2014})
+handover=CustomUser.objects.get(email='handover-owner@example.test')
+recipient=CustomUser.objects.get(email='handover-recipient@example.test')
+live=create_team(handover,{'name':'FE04 live'})
+child(live,handover,'Handover child')
+create_team(handover,{'name':'FE04 cancel'})
+expired_team=create_team(handover,{'name':'FE04 expired'})
+expired=invite(expired_team.pk,handover,recipient.email)
+expired.expires_at=timezone.now()-timedelta(seconds=1)
+expired.save(update_fields=['expires_at'])
 PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
 """
         subprocess.run(

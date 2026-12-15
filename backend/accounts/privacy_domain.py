@@ -10,8 +10,8 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from core.access import AccessDomain
 from parent_access.models import AccessAudit, ParentPlayer
-from privacy.integration import ClosedDomain
 from teams.models import Team, TeamCoach, TeamEvent
 
 
@@ -21,7 +21,7 @@ class AccountTransitionConflict(APIException):
     default_detail = "Team or access state is changing. Refresh consequences and retry."
 
 
-class AccountDomain(ClosedDomain):
+class AccountDomain(AccessDomain):
     def account_impact(self, user):
         policy = getattr(settings, "FOOTBY_PRIVACY_POLICY", {}) or {}
         ready = bool(policy.get("version") and 1 <= policy.get("request_days", 0) <= 365)

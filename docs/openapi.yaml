@@ -1472,6 +1472,80 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Доступ без сессии. Изменения требуют CSRF; ограничения частоты
         действуют независимо от входа.
+  /api/v1/auth/resend-verification:
+    post:
+      operationId: auth_resend_verification_create
+      description: Доступ без сессии. Изменения требуют CSRF; ограничения частоты
+        действуют независимо от входа. Изменение требует X-CSRFToken из auth/csrf;
+        Cookie sessionid. Переданные owner/role не дают прав.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Доступ без сессии. Изменения требуют CSRF; ограничения частоты
+        действуют независимо от входа.
   /api/v1/auth/verify-email:
     post:
       operationId: auth_verify_email_create
@@ -1623,6 +1697,73 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: accept/reject — только адресат; cancel — только главный тренер.
         Проверяется состояние и срок.
+  /api/v1/coach-invitations/{lifecycle_id}:
+    get:
+      operationId: coach_invitations_retrieve
+      description: Только адресат или действующий отправитель/главный тренер; приглашение
+        не выдаёт доступа к составу. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: lifecycle_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - coach-invitations
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат или действующий отправитель/главный тренер; приглашение
+        не выдаёт доступа к составу.
   /api/v1/coach-search:
     get:
       operationId: coach_search_list
@@ -2391,7 +2532,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedInvitationResultList'
+                $ref: '#/components/schemas/PaginatedLifecycleOutputList'
           description: ''
         '400':
           content:
@@ -2733,7 +2874,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedTransferResultList'
+                $ref: '#/components/schemas/PaginatedLifecycleOutputList'
           description: ''
         '400':
           content:
@@ -2778,12 +2919,388 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только передачи текущему адресату.
+  /api/v1/me/photo:
+    get:
+      operationId: me_photo_retrieve
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Ответы не кешируются.
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
+    post:
+      operationId: me_photo_create
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
+      tags:
+      - me
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OwnProfilePhotoInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OwnProfilePhotoInputRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfilePhotoOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
+    delete:
+      operationId: me_photo_destroy
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
+  /api/v1/me/profile:
+    get:
+      operationId: me_profile_retrieve
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Ответы не кешируются.
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
+    patch:
+      operationId: me_profile_partial_update
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileInputRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
   /api/v1/me/role-context:
+    get:
+      operationId: me_role_context_retrieve
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Ответы не кешируются.
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentRoleContext'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
     post:
       operationId: me_role_context_create
-      description: Только роль, уже назначенная аккаунту; контекст не расширяет права.
-        Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные owner/role
-        не дают прав.
+      description: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
       tags:
       - me
       requestBody:
@@ -2849,8 +3366,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
-      x-permissions: Только роль, уже назначенная аккаунту; контекст не расширяет
-        права.
+      x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
+        текущих прав.
   /api/v1/me/roles:
     post:
       operationId: me_roles_create
@@ -3197,6 +3714,73 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только получатель с текущим доступом к ресурсу.
+  /api/v1/ownership-transfers/{lifecycle_id}:
+    get:
+      operationId: ownership_transfers_retrieve
+      description: Только адресат или действующий отправитель/главный тренер; приглашение
+        не выдаёт доступа к составу. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: lifecycle_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ownership-transfers
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат или действующий отправитель/главный тренер; приглашение
+        не выдаёт доступа к составу.
   /api/v1/ownership-transfers/{transfer_id}/{action}:
     post:
       operationId: ownership_transfers_create
@@ -4961,7 +5545,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedInvitationResultList'
+                $ref: '#/components/schemas/PaginatedLifecycleOutputList'
           description: ''
         '400':
           content:
@@ -5086,6 +5670,155 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только главный тренер активной команды; второй тренер не управляет
         доступом.
+  /api/v1/teams/{team_id}/coaches/{member_id}/remove:
+    post:
+      operationId: teams_coaches_remove_create
+      description: Только главный тренер активной команды; второй тренер не управляет
+        доступом. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные
+        owner/role не дают прав.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только главный тренер активной команды; второй тренер не управляет
+        доступом.
+  /api/v1/teams/{team_id}/dashboard:
+    get:
+      operationId: teams_dashboard_retrieve
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
   /api/v1/teams/{team_id}/history:
     get:
       operationId: teams_history_list
@@ -5380,6 +6113,79 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Активный тренер этой команды и действующее основание обработки;
         чужой контекст скрыт.
+  /api/v1/teams/{team_id}/players/{player_id}:
+    get:
+      operationId: teams_players_retrieve
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerPreviewOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
   /api/v1/teams/{team_id}/players/{player_id}/leave:
     post:
       operationId: teams_players_leave_create
@@ -5489,7 +6295,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedTransferResultList'
+                $ref: '#/components/schemas/PaginatedLifecycleOutputList'
           description: ''
         '400':
           content:
@@ -5925,6 +6731,10 @@ components:
     CoachMembership:
       type: object
       properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
         id:
           type: string
           format: uuid
@@ -5938,8 +6748,10 @@ components:
           format: date-time
       required:
       - coach_id
+      - first_name
       - id
       - joined_at
+      - last_name
       - role
     CoachMembershipRoleEnum:
       enum:
@@ -6147,6 +6959,33 @@ components:
           type: string
       required:
       - csrfToken
+    CurrentRoleContext:
+      type: object
+      properties:
+        role:
+          type: string
+          nullable: true
+      required:
+      - role
+    DashboardOutput:
+      type: object
+      properties:
+        teams:
+          type: integer
+        players:
+          type: integer
+        pending_requests:
+          type: integer
+        latest:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - latest
+      - pending_requests
+      - players
+      - teams
     DeleteConfirmationRequest:
       type: object
       properties:
@@ -6365,6 +7204,53 @@ components:
         * `access` - Access
         * `rectify` - Rectify
         * `erase` - Erase
+    LifecycleOutput:
+      type: object
+      properties:
+        can_decide:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
+        status:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        sender_name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+        recipient_id:
+          type: string
+          format: uuid
+        recipient_name:
+          type: string
+      required:
+      - can_decide
+      - created_at
+      - expires_at
+      - id
+      - resolved_at
+      - sender_name
+      - status
+      - team_id
+      - team_name
     LoginRequest:
       type: object
       properties:
@@ -6474,6 +7360,21 @@ components:
       - created_at
       - event_key
       - id
+    OwnProfilePhotoInputRequest:
+      type: object
+      properties:
+        photo:
+          type: string
+          format: binary
+      required:
+      - photo
+    OwnProfilePhotoOutput:
+      type: object
+      properties:
+        has_photo:
+          type: boolean
+      required:
+      - has_photo
     PaginatedAssessmentOutputList:
       type: object
       required:
@@ -6658,7 +7559,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantOutput'
-    PaginatedInvitationResultList:
+    PaginatedLifecycleOutputList:
       type: object
       required:
       - count
@@ -6680,7 +7581,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/InvitationResult'
+            $ref: '#/components/schemas/LifecycleOutput'
     PaginatedNotificationList:
       type: object
       required:
@@ -6842,29 +7743,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Team'
-    PaginatedTransferResultList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/TransferResult'
     PaginatedVersionOutputList:
       type: object
       required:
@@ -6916,6 +7794,23 @@ components:
         positions: {}
         hobbies:
           type: string
+    PatchedProfileInputRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        contact:
+          type: string
+          maxLength: 200
+        education:
+          type: string
+          maxLength: 4000
     PatchedTeamRequest:
       type: object
       properties:
@@ -6988,6 +7883,14 @@ components:
     PlayerMembership:
       type: object
       properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+          nullable: true
         id:
           type: string
           format: uuid
@@ -6998,9 +7901,59 @@ components:
           type: integer
           nullable: true
       required:
+      - birth_date
+      - first_name
       - id
+      - last_name
       - player_id
       - shirt_number
+    PlayerPreviewOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        preferred_foot:
+          $ref: '#/components/schemas/PreferredFootEnum'
+        positions: {}
+        hobbies:
+          type: string
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        team_id:
+          type: string
+          format: uuid
+          readOnly: true
+        team_name:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - status
+      - team_id
+      - team_name
+      - updated_at
     PositionGroupEnum:
       enum:
       - goalkeeper
@@ -7025,6 +7978,33 @@ components:
         * `right` - Right
         * `both` - Both
         * `unknown` - Unknown
+    ProfileOutput:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        contact:
+          type: string
+          maxLength: 200
+        education:
+          type: string
+          maxLength: 4000
+        email:
+          type: string
+          format: email
+          readOnly: true
+        has_photo:
+          type: boolean
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - has_photo
+      - last_name
     ProtocolOutput:
       type: object
       properties:
@@ -7336,6 +8316,13 @@ components:
         name:
           type: string
           maxLength: 150
+        role:
+          type: string
+          nullable: true
+          readOnly: true
+        player_count:
+          type: integer
+          readOnly: true
         birth_year:
           type: integer
           maximum: 32767
@@ -7373,12 +8360,16 @@ components:
       - created_at
       - id
       - name
+      - player_count
       - retention_review_required_at
+      - role
       - status
       - updated_at
     TeamEvent:
       type: object
       properties:
+        participant:
+          type: string
         id:
           type: string
           format: uuid
@@ -7407,6 +8398,7 @@ components:
       - coach_id
       - created_at
       - id
+      - participant
       - player_id
       - reason
     TeamRequest:
@@ -7522,6 +8514,10 @@ components:
           items:
             type: string
           readOnly: true
+        role_context:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -7537,6 +8533,7 @@ components:
       - first_name
       - id
       - last_name
+      - role_context
       - roles
       - status
       - updated_at

@@ -371,6 +371,7 @@ const actions: Record<string, string> = {
   team_archived: "Команда архивирована",
 };
 export function TeamDetail() {
+  const navigate = useNavigate();
   const { teamId } = useParams();
   const qc = useQueryClient();
   const context = useContext();
@@ -383,14 +384,20 @@ export function TeamDetail() {
   const roster = usePrivateData<Roster[]>(
     "coach",
     "teams/" + teamId + "/players",
+    true,
+    true,
   );
   const members = usePrivateData<Member[]>(
     "coach",
     "teams/" + teamId + "/memberships",
+    true,
+    true,
   );
   const history = usePrivateData<History[]>(
     "coach",
     "teams/" + teamId + "/history",
+    true,
+    true,
   );
   useEffect(() => {
     if (team.data && context.teamId !== team.data.id)
@@ -553,7 +560,7 @@ export function TeamDetail() {
               <>
                 <Button
                   variant="outline"
-                  onClick={() => setAdministration("invite")}
+                  onClick={() => navigate(`/coach/teams/${teamId}/coaches`)}
                 >
                   Пригласить тренера
                 </Button>
@@ -562,7 +569,7 @@ export function TeamDetail() {
                 ) && (
                   <Button
                     variant="outline"
-                    onClick={() => setAdministration("transfer")}
+                    onClick={() => navigate(`/coach/teams/${teamId}/coaches`)}
                   >
                     Передать управление
                   </Button>

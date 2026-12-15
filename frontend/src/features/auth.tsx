@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { api, ApiError, forgetCsrf, type User, type Role } from "../shared/api";
-import { Alert, Button, Field, Input, Select } from "../shared/ui";
+import { Alert, Button, Confirm, Field, Input, Select } from "../shared/ui";
 import { useContext } from "../app/context";
 export type FormField = {
   name: string;
@@ -27,6 +27,7 @@ export function ApiForm({
   onSuccess,
   submit = "Сохранить",
   defaults = {},
+  confirmation,
 }: {
   fields: FormField[];
   path: string;
@@ -35,7 +36,9 @@ export function ApiForm({
   onSuccess?: (value: unknown) => void;
   submit?: string;
   defaults?: Record<string, string>;
+  confirmation?: string;
 }) {
+  const [prepared, setPrepared] = useState<Record<string, string> | null>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -101,6 +104,7 @@ export function ApiForm({
         }),
       }),
     onSuccess: (value) => {
+      setPrepared(null);
       if (mounted.current) return onSuccess?.(value);
     },
     onError: (error) => {
@@ -115,79 +119,102 @@ export function ApiForm({
     },
   });
   return (
-    <form
-      noValidate
-      onSubmit={form.handleSubmit((data) => {
-        if (lock.current) return;
-        lock.current = true;
-        mutation.mutate(data);
-      })}
-    >
-      {fields.map((field) => (
-        <Field
-          key={field.name}
-          label={field.label}
-          error={form.formState.errors[field.name]?.message}
-        >
-          {field.options ? (
-            <Select {...form.register(field.name)}>
-              <option value="">Выберите</option>
-              {field.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          ) : field.multiline ? (
-            <textarea
-              className="input"
-              rows={4}
-              {...form.register(field.name)}
-            />
-          ) : (
-            <Input
-              {...form.register(field.name)}
-              type={
-                field.type === "password" && visible
-                  ? "text"
-                  : (field.type ?? "text")
-              }
-              min={field.minNumber}
-              max={field.maxNumber}
-              autoComplete={
-                field.name === "password"
-                  ? "current-password"
-                  : field.name === "email"
-                    ? "email"
-                    : undefined
-              }
-              aria-invalid={Boolean(form.formState.errors[field.name])}
-            />
-          )}
-        </Field>
-      ))}
-      {fields.some((field) => field.type === "password") && (
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={visible}
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? "Скрыть пароль" : "Показать пароль"}
+    <>
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((data) => {
+          if (lock.current) return;
+          if (confirmation) {
+            setPrepared(data);
+            return;
+          }
+          lock.current = true;
+          mutation.mutate(data);
+        })}
+      >
+        {fields.map((field) => (
+          <Field
+            key={field.name}
+            label={field.label}
+            error={form.formState.errors[field.name]?.message}
+          >
+            {field.options ? (
+              <Select {...form.register(field.name)}>
+                <option value="">Выберите</option>
+                {field.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            ) : field.multiline ? (
+              <textarea
+                className="input"
+                rows={4}
+                {...form.register(field.name)}
+              />
+            ) : (
+              <Input
+                {...form.register(field.name)}
+                type={
+                  field.type === "password" && visible
+                    ? "text"
+                    : (field.type ?? "text")
+                }
+                min={field.minNumber}
+                max={field.maxNumber}
+                autoComplete={
+                  field.name === "password"
+                    ? "current-password"
+                    : field.name === "email"
+                      ? "email"
+                      : undefined
+                }
+                aria-invalid={Boolean(form.formState.errors[field.name])}
+              />
+            )}
+          </Field>
+        ))}
+        {fields.some((field) => field.type === "password") && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={visible}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? "Скрыть пароль" : "Показать пароль"}
+          </Button>
+        )}
+        {mutation.error && (
+          <Alert>
+            {mutation.error instanceof ApiError &&
+            mutation.error.fields.credentials
+              ? "Проверьте email, пароль и подтверждение почты."
+              : mutation.error.message}
+          </Alert>
+        )}
+        <Button disabled={mutation.isPending || form.formState.isSubmitting}>
+          {mutation.isPending ? "Выполняется…" : submit}
         </Button>
-      )}
-      {mutation.error && (
-        <Alert>
-          {mutation.error instanceof ApiError &&
-          mutation.error.fields.credentials
-            ? "Проверьте email, пароль и подтверждение почты."
-            : mutation.error.message}
-        </Alert>
-      )}
-      <Button disabled={mutation.isPending || form.formState.isSubmitting}>
-        {mutation.isPending ? "Выполняется…" : submit}
-      </Button>
-    </form>
+      </form>
+      <Confirm
+        open={prepared !== null}
+        onClose={() => {
+          if (!lock.current) setPrepared(null);
+        }}
+        title="Подтвердите намерение"
+        pending={mutation.isPending}
+        onConfirm={() => {
+          if (prepared && !lock.current) {
+            lock.current = true;
+            mutation.mutate(prepared);
+          }
+        }}
+      >
+        <p>{confirmation}</p>
+        {mutation.error && <Alert>{mutation.error.message}</Alert>}
+      </Confirm>
+    </>
   );
 }
 const email: FormField = { name: "email", label: "Email", type: "email" };
@@ -298,7 +325,13 @@ export function AuthPanel({ user }: { user?: User }) {
       await qc.cancelQueries();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
       qc.setQueryData(["session"], value as User);
-      navigate("/");
+      const destination =
+        /^\/coach\/(invitations|transfers)\/[0-9a-f-]{36}$/i.test(
+          location.pathname,
+        )
+          ? location.pathname
+          : "/";
+      navigate(destination);
     } else {
       setDone(config.done ?? "Готово");
       if (mode === "email-change") {

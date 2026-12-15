@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from accounts.models import CustomUser
 
 from . import services
+from .lifecycle import lifecycle
 from .models import CoachInvitation, OwnershipTransfer, Team, TeamCoach, TeamEvent, TeamPlayer
 from .serializers import (
     CoachMembershipSerializer,
@@ -173,14 +174,7 @@ class InvitationsView(GenericAPIView):
         team = visible_team(request, team_id)
         services.membership(team, request.user, primary=True)
         rows = CoachInvitation.objects.filter(team=team).order_by("-created_at")
-        return self.get_paginated_response(
-            self.paginate_queryset(
-                [
-                    {"id": str(x.id), "email": x.email, "role": x.role, "status": x.status, "expires_at": x.expires_at}
-                    for x in rows
-                ]
-            )
-        )
+        return self.get_paginated_response(self.paginate_queryset([lifecycle(x, request.user) for x in rows]))
 
     @extend_schema(request=InvitationSerializer, responses={201: InvitationResultSerializer})
     def post(self, request, team_id):
@@ -194,6 +188,7 @@ class InvitationActionView(GenericAPIView):
     serializer_class = InvitationResultSerializer
 
     def post(self, request, invitation_id, action):
+        services.require_coach_role(request.user)
         row = get_object_or_404(CoachInvitation, pk=invitation_id)
         if action == "cancel":
             visible_team(request, row.team_id)
@@ -210,19 +205,7 @@ class TransfersView(GenericAPIView):
         team = visible_team(request, team_id)
         services.membership(team, request.user, primary=True)
         rows = OwnershipTransfer.objects.filter(team=team).order_by("-created_at")
-        return self.get_paginated_response(
-            self.paginate_queryset(
-                [
-                    {
-                        "id": str(x.id),
-                        "recipient_id": str(x.recipient_id),
-                        "status": x.status,
-                        "expires_at": x.expires_at,
-                    }
-                    for x in rows
-                ]
-            )
-        )
+        return self.get_paginated_response(self.paginate_queryset([lifecycle(x, request.user) for x in rows]))
 
     @extend_schema(request=TransferSerializer, responses={201: TransferResultSerializer})
     def post(self, request, team_id):
@@ -237,6 +220,7 @@ class TransferActionView(GenericAPIView):
     serializer_class = TransferResultSerializer
 
     def post(self, request, transfer_id, action):
+        services.require_coach_role(request.user)
         row = get_object_or_404(OwnershipTransfer, pk=transfer_id)
         if action == "cancel":
             visible_team(request, row.team_id)
@@ -272,24 +256,18 @@ class IncomingInvitationsView(GenericAPIView):
     serializer_class = InvitationResultSerializer
 
     def get(self, request):
-        rows = CoachInvitation.objects.filter(email__iexact=request.user.email, status="pending").order_by(
-            "created_at", "pk"
-        )
-        return self.get_paginated_response(
-            self.paginate_queryset(
-                [{"id": str(x.id), "role": x.role, "status": x.status, "expires_at": x.expires_at} for x in rows]
-            )
-        )
+        services.require_coach_role(request.user)
+        rows = CoachInvitation.objects.filter(email__iexact=request.user.email).order_by("created_at", "pk")
+        return self.get_paginated_response(self.paginate_queryset([lifecycle(x, request.user) for x in rows]))
 
 
 class IncomingTransfersView(GenericAPIView):
     serializer_class = TransferResultSerializer
 
     def get(self, request):
-        rows = OwnershipTransfer.objects.filter(recipient=request.user, status="pending").order_by("created_at", "pk")
-        return self.get_paginated_response(
-            self.paginate_queryset([{"id": str(x.id), "status": x.status, "expires_at": x.expires_at} for x in rows])
-        )
+        services.require_coach_role(request.user)
+        rows = OwnershipTransfer.objects.filter(recipient=request.user).order_by("created_at", "pk")
+        return self.get_paginated_response(self.paginate_queryset([lifecycle(x, request.user) for x in rows]))
 
 
 class ArchiveTeamView(GenericAPIView):

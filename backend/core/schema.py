@@ -10,6 +10,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers
 
+from accounts import profile as ap
 from accounts import views as a
 from accounts.serializers import (
     EmailSerializer,
@@ -27,8 +28,10 @@ from parent_access import api as g
 from players import api as p
 from privacy import serializers as vs
 from privacy import views as v
+from teams import frontend as tf
 from teams import serializers as ts
 from teams import views as t
+from teams.lifecycle import LifecycleDetail, LifecycleOutput, TransferDetail
 
 
 def register(
@@ -61,6 +64,8 @@ def register(
         responses=(
             {(200, "image/png"): OpenApiTypes.BINARY, (200, "image/jpeg"): OpenApiTypes.BINARY, **errors}
             if view is p.MediaView
+            else {(200, "image/png"): OpenApiTypes.BINARY, **errors}
+            if view is ap.PhotoView and method == "get"
             else {status: response, **errors}
         ),
         description=permission
@@ -124,14 +129,14 @@ def install():
         (t.MembershipsView, ts.CoachMembershipSerializer, coach),
         (t.PlayersView, ts.PlayerMembershipSerializer, coach),
         (t.TeamHistoryView, ts.TeamEventSerializer, coach),
-        (t.InvitationsView, ts.InvitationResultSerializer, primary),
-        (t.TransfersView, ts.TransferResultSerializer, primary),
+        (t.InvitationsView, LifecycleOutput, primary),
+        (t.TransfersView, LifecycleOutput, primary),
         (
             t.IncomingInvitationsView,
-            ts.InvitationResultSerializer,
+            LifecycleOutput,
             "Только приглашения на подтверждённый email текущего аккаунта.",
         ),
-        (t.IncomingTransfersView, ts.TransferResultSerializer, "Только передачи текущему адресату."),
+        (t.IncomingTransfersView, LifecycleOutput, "Только передачи текущему адресату."),
     ):
         register(view, "get", serializer, many=True, permission=permission)
     register(
@@ -346,3 +351,32 @@ def install():
         status=202,
         permission="Только собственный аккаунт; подтверждение обязательно; сессии прекращаются.",
     )
+
+    # Frontend prerequisites extend the same documented, fail-closed registry.
+    register(a.ResendVerificationView, "post", MessageSerializer, EmailSerializer, permission=public)
+    register(
+        a.RoleContextView,
+        "get",
+        inline_serializer("CurrentRoleContext", {"role": serializers.CharField(allow_null=True)}),
+    )
+    register(a.RoleContextView, "post", RoleSerializer, RoleSerializer)
+    register(ap.ProfileView, "get", ap.ProfileOutput)
+    register(ap.ProfileView, "patch", ap.ProfileOutput, ap.ProfileInput)
+    register(ap.PhotoView, "get", OpenApiTypes.BINARY)
+    register(
+        ap.PhotoView,
+        "post",
+        inline_serializer("OwnProfilePhotoOutput", {"has_photo": serializers.BooleanField()}),
+        inline_serializer("OwnProfilePhotoInput", {"photo": serializers.ImageField()}),
+    )
+    register(ap.PhotoView, "delete", None, status=204)
+    register(tf.Dashboard, "get", tf.DashboardOutput, permission=coach)
+    register(tf.PlayerPreview, "get", tf.PlayerPreviewOutput, permission=coach)
+    register(tf.RemoveAssistant, "post", None, ts.ReasonSerializer, status=204, permission=primary)
+    for view in (LifecycleDetail, TransferDetail):
+        register(
+            view,
+            "get",
+            LifecycleOutput,
+            permission="Только адресат или действующий отправитель/главный тренер; приглашение не выдаёт доступа к составу.",
+        )

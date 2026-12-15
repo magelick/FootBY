@@ -82,7 +82,7 @@ def test_fe03_team_filter_pagination_validation_role_and_private_roster():
     page = api.get("/api/v1/teams").data
     assert page["count"] == 24 and len(page["results"]) == 20 and page["next"]
     assert len(api.get("/api/v1/teams?page=2").data["results"]) == 4
-    roster = api.get(f"/api/v1/teams/{first.pk}/players").data
+    roster = api.get(f"/api/v1/teams/{first.pk}/players").data["results"]
     assert len(roster) == 1 and roster[0]["first_name"] == "Alpha child"
     assert str(b.pk) not in str(roster)
     assert api.get(f"/api/v1/teams/{second.pk}/players/{a.pk}").status_code == 404
@@ -92,7 +92,7 @@ def test_fe03_team_filter_pagination_validation_role_and_private_roster():
     assert api.patch(f"/api/v1/teams/{first.pk}", {"name": "Edited Alpha"}, format="json").status_code == 200
     assert api.get(f"/api/v1/teams/{first.pk}").data["name"] == "Edited Alpha"
     ProcessingBasis.objects.filter(player=a, purpose="profile").update(status="revoked", revoked_at=timezone.now())
-    assert api.get(f"/api/v1/teams/{first.pk}/players").data == []
+    assert api.get(f"/api/v1/teams/{first.pk}/players").data["results"] == []
     assert api.get(f"/api/v1/teams/{first.pk}").data["player_count"] == 0
     assert str(a.pk) not in str(api.get(f"/api/v1/teams/{first.pk}/history").data)
     assert api.get(f"/api/v1/teams/{first.pk}/players/{a.pk}").status_code == 404

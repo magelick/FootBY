@@ -11,12 +11,19 @@ from .models import CoachInvitation, OwnershipTransfer, Team, TeamCoach, TeamEve
 
 
 def require_coach_role(user):
-    if not UserRole.objects.filter(user=user, role=UserRole.Role.COACH).exists():
+    if (
+        not user.is_active
+        or user.status != "active"
+        or not UserRole.objects.filter(user=user, role=UserRole.Role.COACH).exists()
+    ):
         raise PermissionDenied("Требуется роль тренера")
 
 
 def membership(team, user, *, primary=False):
-    member = TeamCoach.objects.filter(team=team, coach=user, status=TeamCoach.Status.ACTIVE).first()
+    require_coach_role(user)
+    member = TeamCoach.objects.filter(
+        team=team, coach=user, status=TeamCoach.Status.ACTIVE, left_at__isnull=True
+    ).first()
     if not member or (primary and member.role != TeamCoach.Role.PRIMARY):
         raise PermissionDenied("Нет прав в этой команде")
     return member
@@ -83,6 +90,19 @@ def resolve_invitation(invitation_id, user, action):
         if action == "accept":
             require_coach_role(user)
             if (
+                not row.created_by.roles.filter(role="coach").exists()
+                or not TeamCoach.objects.filter(
+                    team=team,
+                    coach=row.created_by,
+                    role="primary",
+                    status="active",
+                    left_at__isnull=True,
+                    coach__is_active=True,
+                    coach__status="active",
+                ).exists()
+            ):
+                raise Conflict("Полномочия отправителя изменились")
+            if (
                 team.status != Team.Status.ACTIVE
                 or TeamCoach.objects.filter(team=team, role="assistant", status="active").exists()
             ):
@@ -124,6 +144,7 @@ def create_transfer(team_id, user, recipient, reason):
 
 @transaction.atomic
 def resolve_transfer(transfer_id, user, action):
+    require_coach_role(user)
     transfer_row = OwnershipTransfer.objects.get(pk=transfer_id)
     team = lock_team(transfer_row.team_id)
     row = OwnershipTransfer.objects.select_for_update().get(pk=transfer_id)
@@ -144,7 +165,14 @@ def resolve_transfer(transfer_id, user, action):
     elif action == "accept":
         old = TeamCoach.objects.get(team=team, role="primary", status="active")
         new = TeamCoach.objects.filter(team=team, coach=user, role="assistant", status="active").first()
-        if not new or old.coach_id != row.created_by_id or team.status != "active":
+        if (
+            not new
+            or old.coach_id != row.created_by_id
+            or team.status != "active"
+            or not old.coach.is_active
+            or old.coach.status != "active"
+            or not UserRole.objects.filter(user=old.coach, role="coach").exists()
+        ):
             raise Conflict("Состав тренеров изменился")
         now = timezone.now()
         TeamCoach.objects.filter(pk__in=[old.pk, new.pk]).update(status="ended", left_at=now)
