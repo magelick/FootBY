@@ -13,12 +13,14 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.access import processing_current
+from core.serializers import StrictInputMixin
 from teams.models import Player, TeamCoach, TeamPlayer
 
 from .models import FileAsset, PlayerDraft, ProcessingBasis
 
 
-class PlayerSerializer(serializers.ModelSerializer):
+class PlayerSerializer(StrictInputMixin, serializers.ModelSerializer):
     class Meta:
         model = Player
         fields = (
@@ -115,10 +117,25 @@ def visible_membership(user, player_id, *, purpose="profile"):
         team__coaches__left_at__isnull=True,
     ).distinct()
     for membership in memberships:
-        if active_basis(membership.team_id, player_id, "profile") and (
-            purpose == "profile" or active_basis(membership.team_id, player_id, purpose)
+        if processing_current(membership.team_id, player_id, "profile") and (
+            purpose == "profile" or processing_current(membership.team_id, player_id, purpose)
         ):
             return membership
+    return None
+
+
+def parent_membership(user, player_id, *, purpose="profile"):
+    from parent_access.models import ParentPlayer
+    from parent_access.services import require_access
+
+    for grant in ParentPlayer.objects.filter(parent=user, player_id=player_id, revoked_at__isnull=True):
+        try:
+            require_access(user, grant.team_id, player_id, "media" if purpose == "photo" else purpose)
+            if purpose != "profile":
+                require_access(user, grant.team_id, player_id, "profile")
+            return TeamPlayer.objects.filter(team_id=grant.team_id, player_id=player_id, status="active").first()
+        except PermissionDenied:
+            continue
     return None
 
 
@@ -178,7 +195,7 @@ def active_unattached_consent(basis, now):
 
 class PlayerView(APIView):
     def get(self, request, player_id):
-        membership = visible_membership(request.user, player_id)
+        membership = visible_membership(request.user, player_id) or parent_membership(request.user, player_id)
         if membership is None:
             raise Http404
         return Response(PlayerSerializer(membership.player).data)
@@ -248,13 +265,18 @@ class PhotoUploadView(APIView):
 class MediaView(APIView):
     def get(self, request, asset_id):
         asset = FileAsset.objects.filter(id=asset_id).first()
-        if asset is None or not coach_access(request.user, asset.team_id):
+        if asset is None:
+            raise Http404
+        membership = visible_membership(request.user, asset.player_id, purpose="photo")
+        if membership is None or membership.team_id != asset.team_id:
+            membership = parent_membership(request.user, asset.player_id, purpose="photo")
+        if membership is None or membership.team_id != asset.team_id:
             raise Http404
         if not TeamPlayer.objects.filter(
             team_id=asset.team_id, player_id=asset.player_id, status="active", left_at__isnull=True
         ).exists():
             raise Http404
-        if not active_basis(asset.team_id, asset.player_id, "profile") or not active_basis(
+        if not processing_current(asset.team_id, asset.player_id, "profile") or not processing_current(
             asset.team_id, asset.player_id, "photo"
         ):
             raise Http404

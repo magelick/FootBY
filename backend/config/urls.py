@@ -12,3 +12,8 @@ urlpatterns = [
     path("api/v1/", include("privacy.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
 ]
+
+# Register after all route modules are loaded; runtime behavior remains in views.
+from core.schema import install
+
+install()

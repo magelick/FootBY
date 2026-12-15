@@ -109,6 +109,8 @@ def validated(cls, request):
 
 
 class PrivateViewSet(viewsets.GenericViewSet):
+    lookup_value_converter = "uuid"
+
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "no-store, private"
@@ -248,4 +250,17 @@ class Notifications(PrivateViewSet):
             except PermissionDenied:
                 continue
         page = self.paginate_queryset(AccessNotification.objects.filter(pk__in=visible).order_by("-created_at"))
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+class PlayerGrants(PrivateViewSet):
+    serializer_class = GrantOutput
+
+    def list(self, request, player_id=None):
+        from .policy import check
+
+        team_id = serializers.UUIDField().run_validation(request.query_params.get("team_id"))
+        check(request.user, team_id, player_id, action="manage", basis="")
+        rows = ParentPlayer.objects.filter(team_id=team_id, player_id=player_id).order_by("created_at", "pk")
+        page = self.paginate_queryset(rows)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)

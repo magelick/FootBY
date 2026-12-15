@@ -38,7 +38,7 @@ class Consent(models.Model):
     purpose = models.CharField(max_length=32)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.GRANTED)
     document_version = models.CharField(max_length=32)
-    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="player_consents")
     verification = models.ForeignKey(RepresentativeVerification, on_delete=models.PROTECT)
     granted_at = models.DateTimeField()
     expires_at = models.DateTimeField(null=True, blank=True)
@@ -58,7 +58,9 @@ class ProcessingBasis(models.Model):
     basis_type = models.CharField(max_length=32)
     document_version = models.CharField(max_length=32)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.APPROVED)
-    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="player_processing_bases"
+    )
     consent = models.ForeignKey(Consent, on_delete=models.PROTECT, null=True, blank=True)
     evidence_reference = models.CharField(max_length=200)
     valid_from = models.DateTimeField()

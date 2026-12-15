@@ -2,10 +2,12 @@ from django.contrib.auth.password_validation import validate_password
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.serializers import StrictInputMixin
+
 from .models import CustomUser, UserRole
 
 
-class RegisterSerializer(serializers.Serializer):
+class RegisterSerializer(StrictInputMixin, serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     first_name = serializers.CharField(max_length=150)
@@ -16,16 +18,16 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
 
-class LoginSerializer(serializers.Serializer):
+class LoginSerializer(StrictInputMixin, serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
 
 
-class EmailSerializer(serializers.Serializer):
+class EmailSerializer(StrictInputMixin, serializers.Serializer):
     email = serializers.EmailField()
 
 
-class TokenSerializer(serializers.Serializer):
+class TokenSerializer(StrictInputMixin, serializers.Serializer):
     token = serializers.CharField()
 
 
@@ -70,5 +72,5 @@ class MessageSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
-class RoleSerializer(serializers.Serializer):
+class RoleSerializer(StrictInputMixin, serializers.Serializer):
     role = serializers.ChoiceField(choices=UserRole.Role.choices)

@@ -259,10 +259,10 @@ def test_team_list_and_history_hide_player_after_basis_revoked(setup_team):
         },
     )
     player_id = created.data["id"]
-    assert any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/players").data)
+    assert any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/players").data["results"])
     b.status = "revoked"
     b.revoked_at = timezone.now()
     b.save(update_fields=["status", "revoked_at"])
     assert client.get(f"/api/v1/players/{player_id}").status_code == 404
-    assert not any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/players").data)
-    assert not any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/history").data)
+    assert not any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/players").data["results"])
+    assert not any(x["player_id"] == player_id for x in client.get(f"/api/v1/teams/{team.id}/history").data["results"])

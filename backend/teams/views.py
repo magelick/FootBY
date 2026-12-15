@@ -76,8 +76,13 @@ class MembershipsView(GenericAPIView):
     def get(self, request, team_id):
         team = visible_team(request, team_id)
         coaches = TeamCoach.objects.filter(team=team, status="active").order_by("role", "joined_at")
-        return Response(
-            [{"id": str(x.id), "coach_id": str(x.coach_id), "role": x.role, "joined_at": x.joined_at} for x in coaches]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [
+                    {"id": str(x.id), "coach_id": str(x.coach_id), "role": x.role, "joined_at": x.joined_at}
+                    for x in coaches
+                ]
+            )
         )
 
 
@@ -86,15 +91,17 @@ class PlayersView(GenericAPIView):
 
     def get(self, request, team_id):
         team = visible_team(request, team_id)
-        from players.api import active_basis
+        from core.access import processing_current
 
         rows = TeamPlayer.objects.filter(team=team, status="active").order_by("joined_at", "pk")
-        return Response(
-            [
-                {"id": str(x.id), "player_id": str(x.player_id), "shirt_number": x.shirt_number}
-                for x in rows
-                if active_basis(team.id, x.player_id, "profile")
-            ]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [
+                    {"id": str(x.id), "player_id": str(x.player_id), "shirt_number": x.shirt_number}
+                    for x in rows
+                    if processing_current(team.id, x.player_id, "profile")
+                ]
+            )
         )
 
 
@@ -103,23 +110,25 @@ class TeamHistoryView(GenericAPIView):
 
     def get(self, request, team_id):
         team = visible_team(request, team_id)
-        from players.api import active_basis
+        from core.access import processing_current
 
         rows = TeamEvent.objects.filter(team=team).order_by("created_at", "pk")
-        rows = [x for x in rows if x.player_id is None or active_basis(team.id, x.player_id, "profile")]
-        return Response(
-            [
-                {
-                    "id": str(x.id),
-                    "actor_id": str(x.actor_id) if x.actor_id else None,
-                    "coach_id": str(x.coach_id) if x.coach_id else None,
-                    "player_id": str(x.player_id) if x.player_id else None,
-                    "action": x.action,
-                    "reason": x.reason,
-                    "created_at": x.created_at,
-                }
-                for x in rows
-            ]
+        rows = [x for x in rows if x.player_id is None or processing_current(team.id, x.player_id, "profile")]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [
+                    {
+                        "id": str(x.id),
+                        "actor_id": str(x.actor_id) if x.actor_id else None,
+                        "coach_id": str(x.coach_id) if x.coach_id else None,
+                        "player_id": str(x.player_id) if x.player_id else None,
+                        "action": x.action,
+                        "reason": x.reason,
+                        "created_at": x.created_at,
+                    }
+                    for x in rows
+                ]
+            )
         )
 
 
@@ -130,11 +139,13 @@ class InvitationsView(GenericAPIView):
         team = visible_team(request, team_id)
         services.membership(team, request.user, primary=True)
         rows = CoachInvitation.objects.filter(team=team).order_by("-created_at")
-        return Response(
-            [
-                {"id": str(x.id), "email": x.email, "role": x.role, "status": x.status, "expires_at": x.expires_at}
-                for x in rows
-            ]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [
+                    {"id": str(x.id), "email": x.email, "role": x.role, "status": x.status, "expires_at": x.expires_at}
+                    for x in rows
+                ]
+            )
         )
 
     @extend_schema(request=InvitationSerializer, responses={201: InvitationResultSerializer})
@@ -165,11 +176,18 @@ class TransfersView(GenericAPIView):
         team = visible_team(request, team_id)
         services.membership(team, request.user, primary=True)
         rows = OwnershipTransfer.objects.filter(team=team).order_by("-created_at")
-        return Response(
-            [
-                {"id": str(x.id), "recipient_id": str(x.recipient_id), "status": x.status, "expires_at": x.expires_at}
-                for x in rows
-            ]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [
+                    {
+                        "id": str(x.id),
+                        "recipient_id": str(x.recipient_id),
+                        "status": x.status,
+                        "expires_at": x.expires_at,
+                    }
+                    for x in rows
+                ]
+            )
         )
 
     @extend_schema(request=TransferSerializer, responses={201: TransferResultSerializer})
@@ -223,8 +241,10 @@ class IncomingInvitationsView(GenericAPIView):
         rows = CoachInvitation.objects.filter(email__iexact=request.user.email, status="pending").order_by(
             "created_at", "pk"
         )
-        return Response(
-            [{"id": str(x.id), "role": x.role, "status": x.status, "expires_at": x.expires_at} for x in rows]
+        return self.get_paginated_response(
+            self.paginate_queryset(
+                [{"id": str(x.id), "role": x.role, "status": x.status, "expires_at": x.expires_at} for x in rows]
+            )
         )
 
 
@@ -233,7 +253,9 @@ class IncomingTransfersView(GenericAPIView):
 
     def get(self, request):
         rows = OwnershipTransfer.objects.filter(recipient=request.user, status="pending").order_by("created_at", "pk")
-        return Response([{"id": str(x.id), "status": x.status, "expires_at": x.expires_at} for x in rows])
+        return self.get_paginated_response(
+            self.paginate_queryset([{"id": str(x.id), "status": x.status, "expires_at": x.expires_at} for x in rows])
+        )
 
 
 class ArchiveTeamView(GenericAPIView):

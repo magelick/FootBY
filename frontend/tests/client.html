@@ -1,0 +1,7 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>API contract fixture</title><body><button id="load">Открыть карточку</button><output role="status"></output><script type="module">
+import { apiRequest } from '/src/api/client.ts';
+document.querySelector('#load').onclick = async () => {
+  try { const result = await apiRequest('/players/synthetic'); document.querySelector('output').textContent = result.first_name; }
+  catch (error) { document.querySelector('output').textContent = `${error.kind}: ${error.message}`; }
+};
+</script></body></html>

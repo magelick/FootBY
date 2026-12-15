@@ -109,7 +109,8 @@ def test_permissions_validation_conflict_and_roles():
     assert client.get(f"/api/v1/users/{other.id}").status_code == 404
     assert client.post("/api/v1/me/roles", {"role": "admin"}, format="json").status_code == 400
     assert client.post("/api/v1/me/role-context", {"role": "coach"}, format="json").status_code == 403
-    assert client.post("/api/v1/me/roles", {"role": "coach", "user": str(other.id)}, format="json").status_code == 201
+    assert client.post("/api/v1/me/roles", {"role": "coach", "user": str(other.id)}, format="json").status_code == 400
+    assert client.post("/api/v1/me/roles", {"role": "coach"}, format="json").status_code == 201
     assert UserRole.objects.filter(user=user, role="coach").exists()
     assert not UserRole.objects.filter(user=other).exists()
     assert client.post("/api/v1/me/roles", {"role": "coach"}, format="json").status_code == 409
