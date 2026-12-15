@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "players",
     "assessments",
     "parent_access",
+    "privacy",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
