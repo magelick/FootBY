@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "accounts",
+    "teams",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
