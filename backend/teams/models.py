@@ -55,9 +55,22 @@ class TeamCoach(models.Model):
 
 
 class Player(models.Model):
-    # Identity and processing basis are introduced by BE-03. No public creation endpoint here.
+    class Foot(models.TextChoices):
+        LEFT = "left", "Left"
+        RIGHT = "right", "Right"
+        BOTH = "both", "Both"
+        UNKNOWN = "unknown", "Unknown"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    preferred_foot = models.CharField(max_length=8, choices=Foot.choices, default=Foot.UNKNOWN)
+    positions = models.JSONField(default=list)
+    hobbies = models.TextField(blank=True)
+    status = models.CharField(max_length=16, default="active")
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class TeamPlayerQuerySet(models.QuerySet):
@@ -73,6 +86,8 @@ class TeamPlayerQuerySet(models.QuerySet):
             "join_reason",
             "added_by",
             "added_by_id",
+            "link_approval",
+            "link_approval_id",
         }
     )
 
@@ -109,6 +124,7 @@ class TeamPlayer(models.Model):
     shirt_number = models.PositiveSmallIntegerField(null=True, blank=True)
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     join_reason = models.TextField()
+    link_approval = models.ForeignKey("players.TeamLinkApproval", null=True, blank=True, on_delete=models.PROTECT)
     objects = TeamPlayerManager()
 
     def save(self, *args, **kwargs):
@@ -119,10 +135,29 @@ class TeamPlayer(models.Model):
             if joining:
                 Player.objects.select_for_update().get(pk=self.player_id)
                 if TeamPlayer.objects.filter(player_id=self.player_id).exclude(team_id=self.team_id).exists():
-                    raise ValidationError("Перевод между командами до утверждения процедуры запрещён")
+                    approval = self.link_approval
+                    if (
+                        approval is None
+                        or approval.player_id != self.player_id
+                        or approval.target_team_id != self.team_id
+                        or not TeamPlayer.objects.filter(
+                            team_id=approval.source_team_id, player_id=self.player_id
+                        ).exists()
+                        or approval.approved_by_id != self.added_by_id
+                        or not self.added_by.is_staff
+                        or approval.consumed_at is not None
+                        or approval.approved_at > timezone.now()
+                    ):
+                        raise ValidationError("Перевод между командами до утверждения процедуры запрещён")
+                elif self.link_approval_id is not None:
+                    raise ValidationError("Разрешение для первичного вступления не требуется")
             else:
                 current = TeamPlayer.objects.select_for_update().get(pk=self.pk)
-                if current.team_id != self.team_id or current.player_id != self.player_id:
+                if (
+                    current.team_id != self.team_id
+                    or current.player_id != self.player_id
+                    or current.link_approval_id != self.link_approval_id
+                ):
                     raise ValidationError("Перепривязка членства запрещена")
             super().save(*args, **kwargs)
             if joining:

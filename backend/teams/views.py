@@ -86,9 +86,15 @@ class PlayersView(GenericAPIView):
 
     def get(self, request, team_id):
         team = visible_team(request, team_id)
+        from players.api import active_basis
+
         rows = TeamPlayer.objects.filter(team=team, status="active").order_by("joined_at", "pk")
         return Response(
-            [{"id": str(x.id), "player_id": str(x.player_id), "shirt_number": x.shirt_number} for x in rows]
+            [
+                {"id": str(x.id), "player_id": str(x.player_id), "shirt_number": x.shirt_number}
+                for x in rows
+                if active_basis(team.id, x.player_id, "profile")
+            ]
         )
 
 
@@ -97,7 +103,10 @@ class TeamHistoryView(GenericAPIView):
 
     def get(self, request, team_id):
         team = visible_team(request, team_id)
+        from players.api import active_basis
+
         rows = TeamEvent.objects.filter(team=team).order_by("created_at", "pk")
+        rows = [x for x in rows if x.player_id is None or active_basis(team.id, x.player_id, "profile")]
         return Response(
             [
                 {
