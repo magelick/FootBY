@@ -7,8 +7,8 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.middleware.csrf import get_token
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import status
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -40,7 +40,7 @@ def send_token(user, purpose, *, target_email="", lifetime=timedelta(minutes=30)
     recipient = target_email or user.email
     send_mail(
         "FootBY: подтверждение действия",
-        f"Одноразовый токен: {raw}",
+        f"{settings.FRONTEND_BASE_URL.rstrip('/')}/auth/{ {'verify': 'verify', 'reset': 'reset', 'email_change': 'email-change'}[purpose] }#token={raw}",
         settings.DEFAULT_FROM_EMAIL,
         [recipient],
     )
@@ -200,7 +200,7 @@ class PasswordResetConfirmView(APIView):
 class MeView(APIView):
     @extend_schema(responses={200: UserSerializer, 403: ErrorSerializer})
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        return Response(UserSerializer(request.user, context={"request": request}).data)
 
 
 class UserDetailView(APIView):
@@ -236,6 +236,17 @@ class RolesView(APIView):
 
 
 class RoleContextView(APIView):
+    @extend_schema(
+        responses=inline_serializer(
+            "CurrentRoleContext",
+            fields={"role": serializers.ChoiceField(choices=UserRole.Role.choices, allow_null=True)},
+        )
+    )
+    def get(self, request):
+        role = request.session.get("role_context")
+        roles = list(request.user.roles.values_list("role", flat=True))
+        return Response({"role": role if role in roles else (roles[0] if roles else None)})
+
     @extend_schema(
         request=RoleSerializer,
         responses={200: RoleSerializer, 400: ErrorSerializer, 403: ErrorSerializer},
@@ -298,3 +309,28 @@ class EmailChangeConfirmView(APIView):
         except IntegrityError as exc:
             raise Conflict() from exc
         return Response(UserSerializer(user).data)
+
+
+class ResendVerificationView(APIView):
+    permission_classes = (AllowAny,)
+    throttle_classes = (SensitiveThrottle,)
+
+    @extend_schema(
+        request=EmailSerializer, responses={202: MessageSerializer, 400: ErrorSerializer, 429: ErrorSerializer}
+    )
+    def post(self, request):
+        serializer = EmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = CustomUser.objects.filter(
+            email__iexact=serializer.validated_data["email"], status=CustomUser.Status.PENDING, is_active=True
+        ).first()
+        if user:
+            with transaction.atomic():
+                user = CustomUser.objects.select_for_update().get(pk=user.pk)
+                if not OneTimeToken.objects.filter(
+                    user=user,
+                    purpose=OneTimeToken.Purpose.VERIFY,
+                    created_at__gt=timezone.now() - timedelta(seconds=60),
+                ).exists():
+                    send_token(user, OneTimeToken.Purpose.VERIFY, lifetime=timedelta(hours=24))
+        return Response({"message": "If confirmation is needed, an email will be sent"}, status=202)

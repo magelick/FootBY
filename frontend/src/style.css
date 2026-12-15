@@ -336,3 +336,15 @@ table {
   min-height: 100dvh;
   border-radius: 20px 0 0 20px;
 }
+
+.profile-photo {
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 20px;
+  margin: 12px 0;
+}
+input[type="file"] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

@@ -33,6 +33,18 @@ def main():
         "user": "footby",
         "password": env["FOOTBY_DB_PASSWORD"],
     }
+    mailbox = report.parent / (report.stem + "-mail")
+    mailbox.mkdir(exist_ok=True)
+    env.update(
+        FOOTBY_EMAIL_BACKEND="django.core.mail.backends.filebased.EmailBackend",
+        FOOTBY_EMAIL_FILE_PATH=str(mailbox),
+        FOOTBY_FRONTEND_BASE_URL="http://127.0.0.1:4173",
+        FOOTBY_PRIVATE_MEDIA_ROOT=str(report.parent / (report.stem + "-media")),
+        FOOTBY_PRIVACY_DOMAIN="accounts.privacy_domain.AccountDomain",
+        FOOTBY_PRIVACY_POLICY=json.dumps(
+            {"version": "synthetic-fe02-browser-only", "request_days": 7}
+        ),
+    )
     server = None
     with psycopg.connect(**connect, autocommit=True) as db:
         db.execute("DROP DATABASE IF EXISTS " + name)
@@ -44,7 +56,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         subprocess.run(
             [sys.executable, "backend/manage.py", "shell", "-c", seed],
             cwd=root,

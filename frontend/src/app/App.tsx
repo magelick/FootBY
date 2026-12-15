@@ -1,3 +1,5 @@
+import { AuthPanel, RolePicker } from "../features/auth";
+import { ProfileSettings } from "../features/profile";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -9,9 +11,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { api, ApiError, forgetCsrf, type User, type Role } from "../shared/api";
 import { useContext } from "./context";
 import {
@@ -20,70 +19,11 @@ import {
   Button,
   Confirm,
   DataList,
-  Empty,
   ErrorState,
   Field,
-  Input,
   Select,
   Skeleton,
 } from "../shared/ui";
-const loginSchema = z.object({
-  email: z.email("Введите корректный email"),
-  password: z.string().min(1, "Введите пароль"),
-});
-function Login() {
-  const qc = useQueryClient();
-  const form = useForm<z.infer<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
-  });
-  const mutation = useMutation({
-    mutationFn: (data: z.infer<typeof loginSchema>) =>
-      api<User>("auth/login", { method: "POST", body: JSON.stringify(data) }),
-    onSuccess: (user) => {
-      forgetCsrf();
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
-      qc.setQueryData(["session"], user);
-    },
-    onError: (error) => {
-      if (error instanceof ApiError)
-        for (const [field, messages] of Object.entries(error.fields)) {
-          if (field === "email" || field === "password")
-            form.setError(field, { message: String(messages) });
-        }
-    },
-  });
-  return (
-    <main id="main" className="auth card">
-      <p className="brand">FOOTBY</p>
-      <h1>Вход в кабинет</h1>
-      <p>Команды, развитие и безопасный доступ к данным.</p>
-      <form
-        onSubmit={form.handleSubmit((data) => {
-          if (!mutation.isPending) mutation.mutate(data);
-        })}
-      >
-        <Field label="Email" error={form.formState.errors.email?.message}>
-          <Input
-            type="email"
-            autoComplete="username"
-            {...form.register("email")}
-          />
-        </Field>
-        <Field label="Пароль" error={form.formState.errors.password?.message}>
-          <Input
-            type="password"
-            autoComplete="current-password"
-            {...form.register("password")}
-          />
-        </Field>
-        {mutation.error && <Alert>{mutation.error.message}</Alert>}
-        <Button disabled={mutation.isPending}>
-          {mutation.isPending ? "Входим…" : "Войти"}
-        </Button>
-      </form>
-    </main>
-  );
-}
 function Resource({
   path,
   label,
@@ -165,7 +105,9 @@ function Workspace({ user, role }: { user: User; role: Role }) {
       }),
     onSuccess: async (_, next) => {
       await qc.cancelQueries();
+      qc.getMutationCache().clear();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
+      qc.setQueryData(["session"], { ...user, role_context: next });
       context.setRole(next);
       navigate("/", { replace: true });
     },
@@ -174,6 +116,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
     mutationFn: () => api("auth/logout", { method: "POST" }),
     onSuccess: async () => {
       await qc.cancelQueries();
+      qc.getMutationCache().clear();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
       forgetCsrf();
       qc.setQueryData(["session"], null);
@@ -283,6 +226,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
             element={
               <section className="card">
                 <h2>Настройки</h2>
+                <ProfileSettings user={user} />
                 <Field label="Рабочее пространство">
                   <Select
                     value={role}
@@ -411,16 +355,20 @@ export function App() {
         />
       </main>
     );
-  if (!session.data) return <Login />;
+  if (!session.data) return <AuthPanel key={location.pathname} />;
   const user = session.data;
-  const preferred = user.roles.includes(context.role)
-    ? context.role
-    : user.roles[0];
+  if (location.pathname.startsWith("/auth/"))
+    return <AuthPanel key={location.pathname} user={user} />;
+  const preferred =
+    user.role_context && user.roles.includes(user.role_context)
+      ? user.role_context
+      : user.roles.includes(context.role)
+        ? context.role
+        : user.roles[0];
   if (!preferred)
     return (
       <main className="card auth">
-        <h1>Выберите роль</h1>
-        <Empty>Для работы в кабинете добавьте роль в аккаунт.</Empty>
+        <RolePicker user={user} />
       </main>
     );
   return (

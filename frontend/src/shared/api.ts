@@ -5,6 +5,7 @@ export type User = {
   email: string;
   status: string;
   roles: Role[];
+  role_context?: Role | null;
 };
 export type Role = "coach" | "parent";
 export class ApiError extends Error {
@@ -49,7 +50,9 @@ export async function api<T>(
       credentials: "same-origin",
       cache: "no-store",
       headers: {
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.body && !(options.body instanceof window.FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...(method !== "GET" ? { "X-CSRFToken": csrf! } : {}),
         ...options.headers,
       },

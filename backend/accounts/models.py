@@ -78,6 +78,7 @@ class UserRole(models.Model):
 
 class CoachProfile(models.Model):
     user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, primary_key=True)
+    photo = models.CharField(max_length=100, blank=True)
     education = models.TextField(blank=True)
     contact = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

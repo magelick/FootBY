@@ -131,3 +131,14 @@ FOOTBY_ASSESSMENT_CONTEXT = "core.access.assessment_context"
 FOOTBY_PRIVACY_DOMAIN = "core.access.AccessDomain"
 CSRF_FAILURE_VIEW = "core.middleware.csrf_failure"
 MIDDLEWARE.insert(0, "core.middleware.ApiResponseMiddleware")
+# Explicit deployment inputs; an approved policy is never fabricated by the app.
+if os.environ.get("FOOTBY_PRIVACY_DOMAIN"):
+    FOOTBY_PRIVACY_DOMAIN = os.environ["FOOTBY_PRIVACY_DOMAIN"]
+if os.environ.get("FOOTBY_PRIVACY_POLICY"):
+    import json
+
+    FOOTBY_PRIVACY_POLICY = json.loads(os.environ["FOOTBY_PRIVACY_POLICY"])
+if os.environ.get("FOOTBY_EMAIL_FILE_PATH"):
+    EMAIL_FILE_PATH = os.environ["FOOTBY_EMAIL_FILE_PATH"]
+
+MIDDLEWARE.insert(0, "accounts.middleware.PrivateApiCache")
