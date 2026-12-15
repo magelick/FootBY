@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "accounts",
     "teams",
+    "players",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -119,3 +120,5 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"anon_burst": "30/min", "auth_sensitive": "5/min"},
 }
 SPECTACULAR_SETTINGS = {"TITLE": "FootBY Core API", "VERSION": "1.0.0", "COMPONENT_SPLIT_REQUEST": True}
+
+PRIVATE_MEDIA_ROOT = os.environ.get("FOOTBY_PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media")
