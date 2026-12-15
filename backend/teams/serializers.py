@@ -2,10 +2,14 @@ from datetime import date
 
 from rest_framework import serializers
 
+from core.serializers import StrictInputMixin
+
 from .models import Team
 
 
-class TeamSerializer(serializers.ModelSerializer):
+class TeamSerializer(StrictInputMixin, serializers.ModelSerializer):
+    birth_year = serializers.IntegerField(min_value=0, max_value=32767, required=False, allow_null=True)
+
     class Meta:
         model = Team
         fields = (
@@ -29,16 +33,16 @@ class TeamSerializer(serializers.ModelSerializer):
         return value
 
 
-class InvitationSerializer(serializers.Serializer):
+class InvitationSerializer(StrictInputMixin, serializers.Serializer):
     email = serializers.EmailField()
 
 
-class TransferSerializer(serializers.Serializer):
+class TransferSerializer(StrictInputMixin, serializers.Serializer):
     recipient_id = serializers.UUIDField()
     reason = serializers.CharField(allow_blank=False, max_length=1000)
 
 
-class ReasonSerializer(serializers.Serializer):
+class ReasonSerializer(StrictInputMixin, serializers.Serializer):
     reason = serializers.CharField(allow_blank=False, max_length=1000)
 
 

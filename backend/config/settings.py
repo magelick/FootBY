@@ -125,3 +125,9 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {"TITLE": "FootBY Core API", "VERSION": "1.0.0", "COMPONENT_SPLIT_REQUEST": True}
 
 PRIVATE_MEDIA_ROOT = os.environ.get("FOOTBY_PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media")
+
+FOOTBY_PARENT_ACCESS_POLICY = "core.access.parent_policy"
+FOOTBY_ASSESSMENT_CONTEXT = "core.access.assessment_context"
+FOOTBY_PRIVACY_DOMAIN = "core.access.AccessDomain"
+CSRF_FAILURE_VIEW = "core.middleware.csrf_failure"
+MIDDLEWARE.insert(0, "core.middleware.ApiResponseMiddleware")

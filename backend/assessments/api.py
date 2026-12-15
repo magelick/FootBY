@@ -55,6 +55,8 @@ class MetricOutput(serializers.ModelSerializer):
 
 
 class AssessmentOutput(serializers.ModelSerializer):
+    age_on_test = serializers.IntegerField(min_value=0, max_value=32767, read_only=True)
+
     metrics = MetricOutput(many=True)
 
     class Meta:
@@ -81,6 +83,8 @@ class AssessmentOutput(serializers.ModelSerializer):
 
 
 class ProtocolOutput(serializers.ModelSerializer):
+    frequency_days = serializers.IntegerField(min_value=0, max_value=32767, read_only=True)
+
     criterion_code = serializers.CharField(source="criterion.code")
     criterion_name = serializers.CharField(source="criterion.name")
     category = serializers.CharField(source="criterion.category")
