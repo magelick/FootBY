@@ -1,3 +1,4 @@
+import { createQueryClient } from "../src/app/query-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   render,
@@ -14,7 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { App } from "../src/app/App";
 import { useContext } from "../src/app/context";
-import { forgetCsrf } from "../src/shared/api";
+import { api, forgetCsrf } from "../src/shared/api";
 const user = {
   id: "synthetic-user",
   first_name: "Test",
@@ -30,11 +31,10 @@ const json = (data: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 function mount(path = "/coach/teams") {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false },
-    },
+  const client = createQueryClient();
+  client.setDefaultOptions({
+    ...client.getDefaultOptions(),
+    queries: { ...client.getDefaultOptions().queries, gcTime: Infinity },
   });
   clients.push(client);
   render(
@@ -92,7 +92,12 @@ test("revoked response purges already loaded data and every private Query entry"
   await screen.findByText("Доступ недоступен или отозван.");
   expect(screen.queryByText("Private loaded team")).not.toBeInTheDocument();
   await waitFor(() => {
-    expect(client.getQueryData(["coach", "teams"])).toBeUndefined();
+    expect(client.getQueryData(["coach", "teams", "single"])).toBeUndefined();
+    expect(
+      client
+        .getQueriesData({ predicate: (q) => q.queryKey[0] !== "session" })
+        .every(([, data]) => data === undefined),
+    ).toBe(true);
     expect(client.getQueryData(["coach", "previous-child"])).toBeUndefined();
   });
 });
@@ -193,4 +198,59 @@ test("pending list has a loading state distinct from empty data", async () => {
   finish(json([]));
   await screen.findByText("Здесь пока нет данных.");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+test("team queries preserve typed data across list and dashboard navigation", async () => {
+  const team = {
+    id: "private-team",
+    name: "Private loaded team",
+    role: "primary",
+    status: "active",
+    player_count: 0,
+    birth_year: 2014,
+    age_category: "",
+    city: "",
+    description: "",
+    logo: "",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) =>
+      input.endsWith("/me")
+        ? json(user)
+        : input.endsWith("/teams")
+          ? json({ count: 1, next: null, previous: null, results: [team] })
+          : input.endsWith("/dashboard")
+            ? json({ teams: 1, players: 0, pending_requests: 0, latest: [] })
+            : json({}, 404),
+    ),
+  );
+  mount("/coach");
+  await screen.findByLabelText("Выбранная команда");
+  fireEvent.click(screen.getByRole("link", { name: "Команды" }));
+  await screen.findByRole("heading", { name: "Мои команды" });
+  fireEvent.click(screen.getByRole("link", { name: "Главная" }));
+  expect(await screen.findByLabelText("Выбранная команда")).toHaveValue(
+    "private-team",
+  );
+  await screen.findByRole("heading", { name: "Последние оценки" });
+});
+
+test("offline mutations fail immediately and are never queued for reconnection", async () => {
+  const client = createQueryClient();
+  clients.push(client);
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("navigator", { onLine: false });
+  onlineManager.setOnline(false);
+  const mutation = client.getMutationCache().build(client, {
+    mutationFn: () => api("auth/logout", { method: "POST" }),
+  });
+  await expect(mutation.execute(undefined)).rejects.toMatchObject({
+    status: 0,
+  });
+  expect(mutation.state.isPaused).toBe(false);
+  onlineManager.setOnline(true);
+  await Promise.resolve();
+  expect(fetcher).not.toHaveBeenCalled();
 });

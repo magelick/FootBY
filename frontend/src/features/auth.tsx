@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { api, ApiError, forgetCsrf, type User, type Role } from "../shared/api";
-import { Alert, Button, Field, Input } from "../shared/ui";
+import { Alert, Button, Field, Input, Select } from "../shared/ui";
 import { useContext } from "../app/context";
 export type FormField = {
   name: string;
@@ -14,6 +14,10 @@ export type FormField = {
   required?: boolean;
   min?: number;
   autoComplete?: string;
+  minNumber?: number;
+  maxNumber?: number;
+  options?: { value: string; label: string }[];
+  multiline?: boolean;
 };
 export function ApiForm({
   fields,
@@ -33,6 +37,13 @@ export function ApiForm({
   defaults?: Record<string, string>;
 }) {
   const lock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [visible, setVisible] = useState(false);
   const schema = z.object(
     Object.fromEntries(
@@ -47,7 +58,20 @@ export function ApiForm({
                 field.min
                   ? "Используйте не менее " + field.min + " символов"
                   : "Заполните поле",
-              ),
+              )
+              .refine((value) => {
+                if (value === "" && field.required === false) return true;
+                if (field.type === "number")
+                  return (
+                    Number.isInteger(Number(value)) &&
+                    Number(value) >= (field.minNumber ?? -Infinity) &&
+                    Number(value) <= (field.maxNumber ?? Infinity)
+                  );
+                return (
+                  !field.options ||
+                  field.options.some((option) => option.value === value)
+                );
+              }, "Проверьте значение"),
       ]),
     ),
   );
@@ -60,8 +84,25 @@ export function ApiForm({
   });
   const mutation = useMutation({
     mutationFn: (data: Record<string, string>) =>
-      api(path, { method, body: JSON.stringify({ ...data, ...extra }) }),
-    onSuccess,
+      api(path, {
+        method,
+        body: JSON.stringify({
+          ...Object.fromEntries(
+            Object.entries(data).map(([name, value]) => [
+              name,
+              fields.find((field) => field.name === name)?.type === "number"
+                ? value === ""
+                  ? null
+                  : Number(value)
+                : value,
+            ]),
+          ),
+          ...extra,
+        }),
+      }),
+    onSuccess: (value) => {
+      if (mounted.current) return onSuccess?.(value);
+    },
     onError: (error) => {
       if (error instanceof ApiError)
         for (const [field, messages] of Object.entries(error.fields)) {
@@ -75,6 +116,7 @@ export function ApiForm({
   });
   return (
     <form
+      noValidate
       onSubmit={form.handleSubmit((data) => {
         if (lock.current) return;
         lock.current = true;
@@ -87,22 +129,41 @@ export function ApiForm({
           label={field.label}
           error={form.formState.errors[field.name]?.message}
         >
-          <Input
-            {...form.register(field.name)}
-            type={
-              field.type === "password" && visible
-                ? "text"
-                : (field.type ?? "text")
-            }
-            autoComplete={
-              field.name === "password"
-                ? "current-password"
-                : field.name === "email"
-                  ? "email"
-                  : undefined
-            }
-            aria-invalid={Boolean(form.formState.errors[field.name])}
-          />
+          {field.options ? (
+            <Select {...form.register(field.name)}>
+              <option value="">Выберите</option>
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          ) : field.multiline ? (
+            <textarea
+              className="input"
+              rows={4}
+              {...form.register(field.name)}
+            />
+          ) : (
+            <Input
+              {...form.register(field.name)}
+              type={
+                field.type === "password" && visible
+                  ? "text"
+                  : (field.type ?? "text")
+              }
+              min={field.minNumber}
+              max={field.maxNumber}
+              autoComplete={
+                field.name === "password"
+                  ? "current-password"
+                  : field.name === "email"
+                    ? "email"
+                    : undefined
+              }
+              aria-invalid={Boolean(form.formState.errors[field.name])}
+            />
+          )}
         </Field>
       ))}
       {fields.some((field) => field.type === "password") && (
@@ -232,6 +293,7 @@ export function AuthPanel({ user }: { user?: User }) {
   const complete = async (value: unknown) => {
     qc.getMutationCache().clear();
     if (mode === "login") {
+      useContext.getState().selectTeam(null);
       forgetCsrf();
       await qc.cancelQueries();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });

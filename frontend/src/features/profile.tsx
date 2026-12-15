@@ -1,3 +1,4 @@
+import { useContext } from "../app/context";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiForm, RolePicker } from "./auth";
@@ -96,6 +97,7 @@ export function ProfileSettings({ user }: { user: User }) {
     onSuccess: async () => {
       await qc.cancelQueries();
       qc.clear();
+      useContext.getState().selectTeam(null);
       forgetCsrf();
       qc.setQueryData(["session"], null);
       window.location.assign("/login?deletion=requested");

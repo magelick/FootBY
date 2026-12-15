@@ -64,12 +64,16 @@ export async function api<T>(
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401) forgetCsrf();
+    if ([401, 403].includes(response.status)) forgetCsrf();
     throw new ApiError(
       response.status,
       data.field_errors ?? data,
       response.headers.get("Retry-After"),
     );
   }
-  return response.status === 204 ? (undefined as T) : await response.json();
+  return response.status === 204
+    ? (undefined as T)
+    : await response.json().catch(() => {
+        throw new ApiError(500);
+      });
 }

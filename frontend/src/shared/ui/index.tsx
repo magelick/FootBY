@@ -1,5 +1,10 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  useId,
+  useRef,
+  cloneElement,
+  isValidElement,
+  type ReactElement,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -90,12 +95,31 @@ export function Field({
   error?: string;
   children: ReactNode;
 }) {
+  const id = useId();
+  const errorId = id + "-error";
   return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {error && <span className="field-error">{error}</span>}
-    </label>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {isValidElement(children)
+        ? cloneElement(
+            children as ReactElement<{
+              id: string;
+              "aria-describedby"?: string;
+              "aria-invalid"?: boolean;
+            }>,
+            {
+              id,
+              "aria-describedby": error ? errorId : undefined,
+              "aria-invalid": Boolean(error),
+            },
+          )
+        : children}
+      {error && (
+        <span id={errorId} className="field-error" aria-live="polite">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 // Editable shadcn/ui composition using Radix Dialog for focus, Escape and inert background.
@@ -112,6 +136,7 @@ export function Dialog({
   children: ReactNode;
   drawer?: boolean;
 }) {
+  const returnFocus = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Root
       open={open}
@@ -124,6 +149,20 @@ export function Dialog({
         <DialogPrimitive.Content
           className={cn("dialog-content", drawer && "drawer")}
           aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            const target = document.activeElement;
+            if (target instanceof window.HTMLElement)
+              returnFocus.current = target;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (
+              returnFocus.current?.isConnected &&
+              returnFocus.current.tagName !== "BODY"
+            )
+              returnFocus.current.focus();
+            else document.querySelector<HTMLElement>("#main")?.focus();
+          }}
         >
           <header>
             <DialogPrimitive.Title>{title}</DialogPrimitive.Title>

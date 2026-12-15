@@ -7,7 +7,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
-from accounts.models import CustomUser
+from accounts.models import CustomUser, UserRole
 from players.models import FileAsset, PlayerDraft, ProcessingBasis, TeamLinkApproval, private_storage
 from players.services import link_player_to_team
 from teams.models import Player, Team, TeamCoach, TeamPlayer
@@ -17,6 +17,7 @@ from teams.models import Player, Team, TeamCoach, TeamPlayer
 def setup_team(tmp_path, monkeypatch):
     monkeypatch.setattr(private_storage, "location", str(tmp_path))
     coach = CustomUser.objects.create_user("coach@example.test", "TestPass123!", status="active")
+    UserRole.objects.create(user=coach, role="coach")
     outsider = CustomUser.objects.create_user("other@example.test", "TestPass123!", status="active")
     team = Team.objects.create(name="Test")
     TeamCoach.objects.create(team=team, coach=coach, role="primary")

@@ -56,7 +56,26 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed += """
+from teams.services import create_team, invite, resolve_invitation
+from tests.test_fe03 import child
+from parent_access.models import PlayerAccessRequest
+from datetime import timedelta
+owner=CustomUser.objects.get(email='teams@example.test')
+assistant=CustomUser.objects.get(email='assistant@example.test')
+a=create_team(owner,{'name':'Alpha synthetic','birth_year':2014})
+b=create_team(owner,{'name':'Beta synthetic','birth_year':2015})
+for i in range(30): child(a,owner,f'Alpha {i:02}')
+for i in range(2): child(b,owner,f'Beta {i:02}')
+resolve_invitation(invite(a.pk,owner,assistant.email).pk,assistant,'accept')
+create_team(assistant,{'name':'Assistant own team','birth_year':2015})
+foreign=CustomUser.objects.get(email='teams-other@example.test')
+create_team(foreign,{'name':'Foreign private team','birth_year':2013})
+paging=CustomUser.objects.get(email='paging@example.test')
+for i in range(25): create_team(paging,{'name':f'Page {i:02}','birth_year':2014})
+PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
+"""
         subprocess.run(
             [sys.executable, "backend/manage.py", "shell", "-c", seed],
             cwd=root,

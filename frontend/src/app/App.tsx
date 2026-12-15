@@ -1,3 +1,10 @@
+import {
+  TeamsList,
+  TeamDetail,
+  CoachDashboard,
+  PlayerPreview,
+  PlayerEntry,
+} from "../features/teams";
 import { AuthPanel, RolePicker } from "../features/auth";
 import { ProfileSettings } from "../features/profile";
 import { useEffect, useState } from "react";
@@ -108,6 +115,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
       qc.getMutationCache().clear();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
       qc.setQueryData(["session"], { ...user, role_context: next });
+      context.selectTeam(null);
       context.setRole(next);
       navigate("/", { replace: true });
     },
@@ -118,6 +126,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
       await qc.cancelQueries();
       qc.getMutationCache().clear();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
+      context.selectTeam(null);
       forgetCsrf();
       qc.setQueryData(["session"], null);
       setConfirm(false);
@@ -163,33 +172,36 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           <Route
             index
             element={
-              <section className="card">
-                <h2>
-                  Начните с {role === "coach" ? "команды" : "доступа к ребёнку"}
-                </h2>
-                <p>
-                  {role === "coach"
-                    ? "Откройте список ваших команд."
-                    : "Доступные карточки появляются после проверки полномочий."}
-                </p>
-                <Link
-                  className="button primary"
-                  to={base + (role === "coach" ? "/teams" : "/children")}
-                >
-                  {role === "coach" ? "Мои команды" : "Доступные дети"}
-                </Link>
-              </section>
+              role === "coach" ? (
+                <CoachDashboard />
+              ) : (
+                <section className="card">
+                  <h2>Начните с доступа к ребёнку</h2>
+                  <p>
+                    Доступные карточки появляются после проверки полномочий.
+                  </p>
+                  <Link className="button primary" to="/parent/children">
+                    Доступные дети
+                  </Link>
+                </section>
+              )
             }
           />
           <Route
+            path="teams/:teamId"
+            element={role === "coach" ? <TeamDetail /> : <Denied />}
+          />
+          <Route
+            path="teams/:teamId/players/new"
+            element={role === "coach" ? <PlayerEntry /> : <Denied />}
+          />
+          <Route
+            path="teams/:teamId/players/:playerId"
+            element={role === "coach" ? <PlayerPreview /> : <Denied />}
+          />
+          <Route
             path="teams"
-            element={
-              role === "coach" ? (
-                <Resource role={role} path="teams" label="Команды" />
-              ) : (
-                <Denied />
-              )
-            }
+            element={role === "coach" ? <TeamsList /> : <Denied />}
           />
           <Route
             path="children"
@@ -307,6 +319,8 @@ export function App() {
       void qc.cancelQueries();
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
       qc.setQueryData(["session"], null);
+      qc.getMutationCache().clear();
+      forgetCsrf();
       setOnline(false);
     };
     const on = () => {

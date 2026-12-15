@@ -51,15 +51,21 @@ for (const width of [320, 390, 810, 1440])
   test(`layout ${width}, keyboard and zoom`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
+    await expect(
+      page.getByRole("link", { name: "Мои команды", exact: true }),
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    await page.getByRole("link", { name: "К содержимому" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#main")).toBeFocused();
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
-      "BODY",
-    );
+    await expect(
+      page.getByRole("link", { name: "Мои команды", exact: true }),
+    ).toBeFocused();
     await page.screenshot({
       path: test.info().outputPath(`normal-${width}.png`),
       fullPage: true,

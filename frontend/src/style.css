@@ -348,3 +348,73 @@ input[type="file"] {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.filters {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.filters .field {
+  flex: 1;
+  min-width: 0;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.metrics strong {
+  font-size: 2rem;
+}
+.roster-scroll,
+.history-scroll {
+  max-height: 28rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.grid-two > .card {
+  align-self: start;
+  margin-bottom: 0;
+}
+p,
+h1,
+h2,
+dd,
+dt {
+  overflow-wrap: anywhere;
+}
+dl {
+  display: grid;
+  gap: 8px;
+}
+dt {
+  font-weight: 700;
+}
+dd {
+  margin: 0 0 12px;
+}
+.input {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .grid-two,
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+  .filters {
+    display: block;
+  }
+}

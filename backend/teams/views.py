@@ -25,8 +25,9 @@ from .serializers import (
 
 
 def visible_team(request, team_id):
+    services.require_coach_role(request.user)
     team = get_object_or_404(Team, pk=team_id)
-    if not TeamCoach.objects.filter(team=team, coach=request.user, status="active").exists():
+    if not TeamCoach.objects.filter(team=team, coach=request.user, status="active", left_at__isnull=True).exists():
         raise Http404
     return team
 
@@ -36,18 +37,25 @@ class TeamsView(GenericAPIView):
 
     @extend_schema(operation_id="teams_list", responses=TeamSerializer(many=True))
     def get(self, request):
-        ids = TeamCoach.objects.filter(coach=request.user, status="active").values_list("team_id", flat=True)
+        services.require_coach_role(request.user)
+        ids = TeamCoach.objects.filter(coach=request.user, status="active", left_at__isnull=True).values_list(
+            "team_id", flat=True
+        )
         rows = Team.objects.filter(pk__in=ids).order_by("created_at", "pk")
+        if request.query_params.get("q"):
+            rows = rows.filter(name__icontains=request.query_params["q"][:150])
+        if request.query_params.get("status"):
+            rows = rows.filter(status=request.query_params["status"])
         page = self.paginate_queryset(rows) if hasattr(self, "paginate_queryset") else None
         if page is not None:
-            return self.get_paginated_response(TeamSerializer(page, many=True).data)
-        return Response(TeamSerializer(rows, many=True).data)
+            return self.get_paginated_response(TeamSerializer(page, many=True, context={"request": request}).data)
+        return Response(TeamSerializer(rows, many=True, context={"request": request}).data)
 
     def post(self, request):
         serializer = TeamSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         team = services.create_team(request.user, serializer.validated_data)
-        return Response(TeamSerializer(team).data, status=status.HTTP_201_CREATED)
+        return Response(TeamSerializer(team, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class TeamView(GenericAPIView):
@@ -55,16 +63,17 @@ class TeamView(GenericAPIView):
 
     @extend_schema(operation_id="teams_retrieve")
     def get(self, request, team_id):
-        return Response(TeamSerializer(visible_team(request, team_id)).data)
+        return Response(TeamSerializer(visible_team(request, team_id), context={"request": request}).data)
 
     @transaction.atomic
     def patch(self, request, team_id):
+        services.require_coach_role(request.user)
         team = get_object_or_404(Team.objects.select_for_update(), pk=team_id)
-        if not TeamCoach.objects.filter(team=team, coach=request.user, status="active").exists():
+        if not TeamCoach.objects.filter(team=team, coach=request.user, status="active", left_at__isnull=True).exists():
             raise Http404
         if team.status != Team.Status.ACTIVE:
             raise PermissionDenied("Команда ограничена")
-        serializer = TeamSerializer(team, data=request.data, partial=True)
+        serializer = TeamSerializer(team, data=request.data, partial=True, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
@@ -75,11 +84,20 @@ class MembershipsView(GenericAPIView):
 
     def get(self, request, team_id):
         team = visible_team(request, team_id)
-        coaches = TeamCoach.objects.filter(team=team, status="active").order_by("role", "joined_at")
+        coaches = (
+            TeamCoach.objects.filter(team=team, status="active").select_related("coach").order_by("role", "joined_at")
+        )
         return self.get_paginated_response(
             self.paginate_queryset(
                 [
-                    {"id": str(x.id), "coach_id": str(x.coach_id), "role": x.role, "joined_at": x.joined_at}
+                    {
+                        "id": str(x.id),
+                        "coach_id": str(x.coach_id),
+                        "first_name": x.coach.first_name,
+                        "last_name": x.coach.last_name,
+                        "role": x.role,
+                        "joined_at": x.joined_at,
+                    }
                     for x in coaches
                 ]
             )
@@ -93,11 +111,20 @@ class PlayersView(GenericAPIView):
         team = visible_team(request, team_id)
         from core.access import processing_current
 
-        rows = TeamPlayer.objects.filter(team=team, status="active").order_by("joined_at", "pk")
+        rows = (
+            TeamPlayer.objects.filter(team=team, status="active").select_related("player").order_by("joined_at", "pk")
+        )
         return self.get_paginated_response(
             self.paginate_queryset(
                 [
-                    {"id": str(x.id), "player_id": str(x.player_id), "shirt_number": x.shirt_number}
+                    {
+                        "id": str(x.id),
+                        "player_id": str(x.player_id),
+                        "first_name": x.player.first_name,
+                        "last_name": x.player.last_name,
+                        "birth_date": x.player.birth_date,
+                        "shirt_number": x.shirt_number,
+                    }
                     for x in rows
                     if processing_current(team.id, x.player_id, "profile")
                 ]
@@ -112,7 +139,7 @@ class TeamHistoryView(GenericAPIView):
         team = visible_team(request, team_id)
         from core.access import processing_current
 
-        rows = TeamEvent.objects.filter(team=team).order_by("created_at", "pk")
+        rows = TeamEvent.objects.filter(team=team).select_related("coach", "player").order_by("created_at", "pk")
         rows = [x for x in rows if x.player_id is None or processing_current(team.id, x.player_id, "profile")]
         return self.get_paginated_response(
             self.paginate_queryset(
@@ -122,6 +149,13 @@ class TeamHistoryView(GenericAPIView):
                         "actor_id": str(x.actor_id) if x.actor_id else None,
                         "coach_id": str(x.coach_id) if x.coach_id else None,
                         "player_id": str(x.player_id) if x.player_id else None,
+                        "participant": (
+                            f"{x.coach.first_name} {x.coach.last_name}".strip()
+                            if x.coach
+                            else f"{x.player.first_name} {x.player.last_name}".strip()
+                            if x.player
+                            else "System"
+                        ),
                         "action": x.action,
                         "reason": x.reason,
                         "created_at": x.created_at,
