@@ -3939,6 +3939,261 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только главный тренер активной команды; второй тренер не управляет
         доступом. Либо сам родитель, которому предоставлена связь.
+  /api/v1/parent/assessments/{id}:
+    get:
+      operationId: parent_assessments_retrieve
+      description: Текущий родительский grant assessments; черновики и изменения недоступны.
+        Ответы не кешируются.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Текущий родительский grant assessments; черновики и изменения
+        недоступны.
+  /api/v1/parent/players/{player_id}/assessments:
+    get:
+      operationId: parent_players_assessments_list
+      description: Только родитель с текущим grant assessments; только опубликованные,
+        даже при совмещении роли тренера. Ответы не кешируются.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: version
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssessmentOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только родитель с текущим grant assessments; только опубликованные,
+        даже при совмещении роли тренера.
+  /api/v1/parent/players/{player_id}/progress:
+    get:
+      operationId: parent_players_progress_list
+      description: Текущий родительский доступ; только действующие опубликованные
+        результаты, раздельно по версии и протоколу. Ответы не кешируются.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: version
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssessmentOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Текущий родительский доступ; только действующие опубликованные
+        результаты, раздельно по версии и протоколу.
   /api/v1/player-drafts:
     get:
       operationId: player_drafts_list
@@ -6898,9 +7153,18 @@ components:
         author:
           type: string
           format: uuid
+        author_name:
+          type: string
+          readOnly: true
         version:
           type: string
           format: uuid
+        version_label:
+          type: string
+          readOnly: true
+        methodology_name:
+          type: string
+          readOnly: true
         age_category:
           type: integer
         tested_on:
@@ -6946,14 +7210,17 @@ components:
       - age_category
       - age_on_test
       - author
+      - author_name
       - chain_id
       - created_at
       - id
+      - methodology_name
       - metrics
       - player_id
       - team_id
       - tested_on
       - version
+      - version_label
     AssessmentOutputStatusEnum:
       enum:
       - draft
@@ -9024,6 +9291,9 @@ components:
         methodology:
           type: string
           format: uuid
+        methodology_name:
+          type: string
+          readOnly: true
         label:
           type: string
           maxLength: 40
@@ -9043,6 +9313,7 @@ components:
       - id
       - label
       - methodology
+      - methodology_name
       - protocols
     VersionOutputStatusEnum:
       enum:

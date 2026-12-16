@@ -400,3 +400,26 @@ def install():
             LifecycleOutput,
             permission="Только адресат или действующий отправитель/главный тренер; приглашение не выдаёт доступа к составу.",
         )
+
+    register(
+        m.ParentAssessmentList,
+        "get",
+        m.AssessmentOutput,
+        many=True,
+        permission="Только родитель с текущим grant assessments; только опубликованные, даже при совмещении роли тренера.",
+        parameters=filters,
+    )
+    register(
+        m.ParentProgress,
+        "get",
+        m.AssessmentOutput,
+        many=True,
+        permission="Текущий родительский доступ; только действующие опубликованные результаты, раздельно по версии и протоколу.",
+        parameters=filters,
+    )
+    register(
+        m.ParentAssessmentDetail,
+        "get",
+        m.AssessmentOutput,
+        permission="Текущий родительский grant assessments; черновики и изменения недоступны.",
+    )

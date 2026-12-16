@@ -435,3 +435,30 @@ progress {
   display: block;
   max-width: 100%;
 }
+
+.protocol {
+  border: 1px solid #d5daeb;
+  padding: 18px;
+  border-radius: 14px;
+  margin: 18px 0;
+}
+.protocol legend {
+  font-weight: 700;
+  padding: 0 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.table-scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table-scroll th,
+.table-scroll td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid #d5daeb;
+}

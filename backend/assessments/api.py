@@ -55,6 +55,14 @@ class MetricOutput(serializers.ModelSerializer):
 
 
 class AssessmentOutput(serializers.ModelSerializer):
+    author_name = serializers.SerializerMethodField()
+    version_label = serializers.CharField(source="version.label", read_only=True)
+    methodology_name = serializers.CharField(source="version.methodology.name", read_only=True)
+
+    @staticmethod
+    def get_author_name(obj) -> str:
+        return f"{obj.author.first_name} {obj.author.last_name}".strip() or "Тренер"
+
     age_on_test = serializers.IntegerField(min_value=0, max_value=32767, read_only=True)
 
     metrics = MetricOutput(many=True)
@@ -66,7 +74,10 @@ class AssessmentOutput(serializers.ModelSerializer):
             "player_id",
             "team_id",
             "author",
+            "author_name",
             "version",
+            "version_label",
+            "methodology_name",
             "age_category",
             "tested_on",
             "age_on_test",
@@ -113,6 +124,7 @@ class ProtocolOutput(serializers.ModelSerializer):
 
 
 class VersionOutput(serializers.ModelSerializer):
+    methodology_name = serializers.CharField(source="methodology.name", read_only=True)
     protocols = ProtocolOutput(source="testprotocol_set", many=True)
 
     class Meta:
@@ -120,6 +132,7 @@ class VersionOutput(serializers.ModelSerializer):
         fields = (
             "id",
             "methodology",
+            "methodology_name",
             "label",
             "status",
             "approved_at",
@@ -142,7 +155,12 @@ class AssessmentList(GenericAPIView):
     def query(self, request, player_id):
         team = serializers.UUIDField().run_validation(request.query_params.get("team_id"))
         scope = context(request.user, team, player_id)
-        query = Assessment.objects.filter(team_id=team, player_id=player_id).order_by("-tested_on", "-created_at")
+        query = (
+            Assessment.objects.filter(team_id=team, player_id=player_id)
+            .select_related("author", "version__methodology")
+            .prefetch_related("metrics")
+            .order_by("-tested_on", "-created_at", "-pk")
+        )
         if not scope.get("can_write", False):
             query = query.filter(status="published")
         for param, lookup in (("from", "tested_on__gte"), ("to", "tested_on__lte")):
@@ -225,3 +243,32 @@ class Progress(AssessmentList):
         # There is deliberately no unapproved aggregate or cross-version conversion.
         page = self.paginate_queryset(self.query(request, player_id).filter(status="published", is_current=True))
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+class ParentAssessmentList(AssessmentList):
+    http_method_names = ("get", "options")
+
+    def query(self, request, player_id):
+        from parent_access.services import require_access
+
+        team_id = serializers.UUIDField().run_validation(request.query_params.get("team_id"))
+        # A combined coach/parent account must possess an actual parent grant here.
+        require_access(request.user, team_id, player_id, "assessments")
+        return super().query(request, player_id).filter(status="published")
+
+
+class ParentProgress(ParentAssessmentList):
+    def get(self, request, player_id):
+        page = self.paginate_queryset(self.query(request, player_id).filter(is_current=True))
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+class ParentAssessmentDetail(AssessmentDetail):
+    http_method_names = ("get", "options")
+
+    def accessible(self, request, pk, *, write=False):
+        from parent_access.services import require_access
+
+        result = get_object_or_404(Assessment, pk=pk, status="published")
+        require_access(request.user, result.team_id, result.player_id, "assessments")
+        return result

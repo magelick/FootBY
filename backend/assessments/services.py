@@ -124,6 +124,8 @@ def create(actor, player_id, data, *, supersedes=None):
         raise ValidationError("Нужна утверждённая методика")
     tested_on = data["tested_on"]
     birth = scope["birth_date"]
+    if birth is None:
+        raise ValidationError("Для оценивания требуется проверенная дата рождения")
     if tested_on > timezone.localdate() or tested_on < birth:
         raise ValidationError("Неверная дата тестирования")
     age = tested_on.year - birth.year - ((tested_on.month, tested_on.day) < (birth.month, birth.day))

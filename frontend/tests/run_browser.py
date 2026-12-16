@@ -56,7 +56,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach']),('assess-coach',['coach']),('assess-parent',['parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         seed += """
 from teams.services import create_team, invite, resolve_invitation
 from tests.test_fe03 import child
@@ -104,6 +104,36 @@ revoke_team=create_team(players_owner,{'name':'FE05 revoke'})
 revoke_child=child(revoke_team,players_owner,'Revoke child')
 basis(revoke_team,operator,'photo',revoke_child)
 PrivacyBasis.objects.create(subject_id=revoke_child.pk,scope_id=revoke_team.pk,purpose='profile',kind='other',document_version='synthetic-fe05-browser-only',reference='synthetic-operator-only',recorded_by=operator,valid_until=timezone.now()+timedelta(days=1),review_at=timezone.now()+timedelta(days=1))
+from tests.test_fe06 import approved_method, input_data
+from assessments import services as assessment_services
+from parent_access.models import AccessEvidence
+from parent_access.services import grant_access
+assess_coach=CustomUser.objects.get(email='assess-coach@example.test')
+assess_parent=CustomUser.objects.get(email='assess-parent@example.test')
+assess_team=create_team(assess_coach,{'name':'FE06 team'})
+assess_player=child(assess_team,assess_coach,'Assessment child')
+basis(assess_team,operator,'assessment',assess_player)
+version1,protocols1=approved_method(operator,'Synthetic FE06 1')
+version2,protocols2=approved_method(operator,'Synthetic FE06 2')
+def allow_assessments(player):
+ e=AccessEvidence.objects.create(parent=assess_parent,team_id=assess_team.pk,player_id=player.pk,verification='synthetic-fe06-proof',basis='synthetic-fe06-only',scope=['profile','assessments'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+ grant_access(assess_coach,assess_parent,e)
+allow_assessments(assess_player)
+private_player=child(assess_team,assess_coach,'Private other child')
+basis(assess_team,operator,'assessment',private_player)
+revoked_player=child(assess_team,assess_coach,'Assessment revoke')
+basis(assess_team,operator,'assessment',revoked_player)
+allow_assessments(revoked_player)
+revoked_data=input_data(str(assess_team.pk),version1,protocols1)
+from datetime import date
+revoked_data['tested_on']=date(2026,6,14)
+assessment_services.publish(assessment_services.create(assess_coach,revoked_player.pk,revoked_data).pk,assess_coach)
+conflict_player=child(assess_team,assess_coach,'Assessment conflict')
+basis(assess_team,operator,'assessment',conflict_player)
+no_method_player=child(assess_team,assess_coach,'No method age')
+no_method_player.birth_date=date(2000,1,1)
+no_method_player.save()
+basis(assess_team,operator,'assessment',no_method_player)
 PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
 """
         subprocess.run(

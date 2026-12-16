@@ -1,4 +1,9 @@
 import {
+  AssessmentPage,
+  CoachAssessmentHistory,
+  ParentAssessmentHistory,
+} from "../features/assessments";
+import {
   PlayerCreate,
   PlayerCardPage,
   PlayerDraftPage,
@@ -170,6 +175,39 @@ function Workspace({ user, role }: { user: User; role: Role }) {
       <main id="main" tabIndex={-1}>
         {change.error && <Alert>{change.error.message}</Alert>}
         <Routes>
+          <Route
+            path="teams/:teamId/players/:playerId/assessments"
+            element={role === "coach" ? <CoachAssessmentHistory /> : <Denied />}
+          />
+          <Route
+            path="teams/:teamId/players/:playerId/assessments/new"
+            element={
+              role === "coach" ? <AssessmentPage mode="new" /> : <Denied />
+            }
+          />
+          <Route
+            path="teams/:teamId/players/:playerId/assessments/:assessmentId"
+            element={role === "coach" ? <AssessmentPage /> : <Denied />}
+          />
+          <Route
+            path="teams/:teamId/players/:playerId/assessments/:assessmentId/correct"
+            element={
+              role === "coach" ? <AssessmentPage mode="correct" /> : <Denied />
+            }
+          />
+          <Route
+            path="children/:playerId/assessments"
+            element={
+              role === "parent" ? <ParentAssessmentHistory /> : <Denied />
+            }
+          />
+          <Route
+            path="children/:playerId/assessments/:assessmentId"
+            element={
+              role === "parent" ? <AssessmentPage role="parent" /> : <Denied />
+            }
+          />
+
           <Route
             path="drafts/:draftId"
             element={role === "coach" ? <PlayerDraftPage /> : <Denied />}

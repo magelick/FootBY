@@ -73,6 +73,7 @@ export function usePrivateData<T>(
   return {
     ...query,
     error: denied ?? query.error,
+    isPending: denied ? false : query.isPending,
     data: !enabled || denied ? undefined : query.data,
     refetch: () => {
       setDenied(null);

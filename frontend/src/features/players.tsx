@@ -11,7 +11,6 @@ import {
   Button,
   DataList,
   Dialog,
-  Empty,
   ErrorState,
   Field,
   Input,
@@ -48,16 +47,9 @@ const foot: Record<string, string> = {
   both: "Обе",
   unknown: "Не определена",
 };
-export const today = () =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Minsk" }).format(
-    new Date(),
-  );
-export function age(birth: string | null, on = today()) {
-  if (!birth || Number.isNaN(Date.parse(birth)) || birth > on) return null;
-  const b = birth.split("-").map(Number),
-    d = on.split("-").map(Number);
-  return d[0] - b[0] - (d[1] < b[1] || (d[1] === b[1] && d[2] < b[2]) ? 1 : 0);
-}
+export { age, today } from "../shared/dates";
+import { age, today } from "../shared/dates";
+import { AssessmentOverview } from "./assessments";
 function failure(error: Error, onDenied: () => void) {
   if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
     forgetCsrf();
@@ -605,46 +597,6 @@ export function PlayerCreate() {
     </>
   );
 }
-function AssessmentPreview({ player }: { player: PlayerCardData }) {
-  const query = usePrivateData<
-    {
-      id: string;
-      tested_on: string;
-      status: string;
-      author: string;
-      version: string;
-    }[]
-  >(
-    "coach",
-    `players/${player.id}/assessments?team_id=${player.team_id}`,
-    player.can_assess,
-    true,
-  );
-  return (
-    <section className="card">
-      <h2>Оценивание</h2>
-      {!player.can_assess ? (
-        <p>Нет действующего основания для оценивания.</p>
-      ) : query.isPending ? (
-        <Skeleton />
-      ) : query.error ? (
-        <ErrorState error={query.error} retry={() => void query.refetch()} />
-      ) : query.data?.length ? (
-        <DataList
-          items={query.data.map((a) => ({
-            id: a.id,
-            label: `${a.tested_on} · ${a.status === "published" ? "Опубликована" : "Черновик"} · автор ${a.author} · версия ${a.version}`,
-          }))}
-        />
-      ) : (
-        <Empty />
-      )}
-      <p>
-        Оценки хранятся отдельно. Изменение профиля не переписывает их историю.
-      </p>
-    </section>
-  );
-}
 function AccessPreview({ player }: { player: PlayerCardData }) {
   const query = usePrivateData<
     { id: string; scope: string[]; revoked_at: string | null }[]
@@ -780,7 +732,7 @@ export function PlayerCardPage({ edit = false }: { edit?: boolean }) {
                 Редактировать данные
               </Link>
             </section>
-            <AssessmentPreview player={p} />
+            <AssessmentOverview player={p} />
             <section className="card">
               <h2>История членства</h2>
               {history.isPending ? (
