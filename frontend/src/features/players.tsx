@@ -56,11 +56,13 @@ function failure(error: Error, onDenied: () => void) {
     onDenied();
   }
 }
-function PrivatePhoto({
+export function PrivatePhoto({
   id,
   onDenied,
+  parent = false,
 }: {
   id: string | null;
+  parent?: boolean;
   onDenied: () => void;
 }) {
   const [url, setUrl] = useState("");
@@ -72,7 +74,7 @@ function PrivatePhoto({
     let disposed = false;
     let objectUrl = "";
     const controller = new AbortController();
-    void fetch(`/api/v1/media/${id}`, {
+    void fetch(`/api/v1/${parent ? "parent/" : ""}media/${id}`, {
       credentials: "same-origin",
       cache: "no-store",
       signal: controller.signal,
@@ -100,7 +102,7 @@ function PrivatePhoto({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, onDenied]);
+  }, [id, onDenied, parent]);
   return error ? (
     <Alert>{error.message}</Alert>
   ) : url ? (
@@ -618,6 +620,11 @@ function AccessPreview({ player }: { player: PlayerCardData }) {
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : (
         <>
+          <Link
+            to={`/coach/teams/${player.team_id}/players/${player.id}/access`}
+          >
+            Управлять доступом представителей
+          </Link>
           <p>Записей доступа: {query.data?.length ?? 0}</p>
           <DataList
             items={(query.data ?? []).map((g) => ({

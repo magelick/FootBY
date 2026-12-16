@@ -131,7 +131,7 @@ def grant_access(actor, parent, e):
 
 
 @transaction.atomic
-def resolve_request(actor, pk, action, evidence_id=None):
+def resolve_request(actor, pk, action, evidence_id=None, reason=""):
     original = PlayerAccessRequest.objects.get(pk=pk)
     parent = lock_parent(original.parent)
     r = PlayerAccessRequest.objects.select_for_update().get(pk=pk)
@@ -154,11 +154,13 @@ def resolve_request(actor, pk, action, evidence_id=None):
         if (r.team_id and r.team_id != e.team_id) or (r.player_id and r.player_id != e.player_id):
             raise PermissionDenied()
         grant_access(actor, parent, e)
+        r.team_id, r.player_id = e.team_id, e.player_id
         r.status = "approved"
     else:
         if action not in {"reject", "cancel"}:
             raise ValidationError("Недопустимое действие")
         r.status = "rejected" if action == "reject" else "cancelled"
+    r.decision_reason = reason if action == "reject" else ""
     r.resolved_at, r.resolved_by = now, actor
     r.save()
     audit(actor, r.status, r)
@@ -271,3 +273,19 @@ def notify(grant_id, event_key):
     if g.pk != original.pk:
         raise PermissionDenied()
     return AccessNotification.objects.get_or_create(recipient=parent, event_key=event_key, defaults={"grant": g})[0]
+
+
+@transaction.atomic
+def cancel_invitation(actor, pk):
+    original = PlayerInvitation.objects.get(pk=pk)
+    lock_parent(original.parent)
+    item = PlayerInvitation.objects.select_for_update().get(pk=pk)
+    account(actor, "coach")
+    policy.check(actor, item.evidence.team_id, item.evidence.player_id, action="manage", basis=item.evidence.basis)
+    if item.status != "pending":
+        raise Conflict("Приглашение уже завершено")
+    item.status = "expired" if item.expires_at <= timezone.now() else "cancelled"
+    item.resolved_at = timezone.now()
+    item.save(update_fields=["status", "resolved_at"])
+    audit(actor, item.status, item)
+    return item

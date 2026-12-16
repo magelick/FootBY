@@ -1,7 +1,8 @@
+import { syntheticAddress } from "./session";
 import { test, expect, type Page } from "@playwright/test";
 async function login(page: Page, email = "coach@example.test") {
   await page.setExtraHTTPHeaders({
-    "X-Forwarded-For": `192.0.2.${test.info().parallelIndex + (test.info().line % 200) + 1}`,
+    "X-Forwarded-For": syntheticAddress(test.info()),
   });
   await page.goto("/");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -22,7 +23,11 @@ test("real server sessions, CSRF, role URL denial, reload and logout", async ({
     page.getByRole("heading", { name: "Доступ недоступен или отозван" }),
   ).toBeVisible();
   await page.goto("/parent/children");
-  await expect(page.getByText("Здесь пока нет данных.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "После проверки полномочий здесь появятся разрешённые карточки.",
+    ),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole("navigation")).toBeVisible();
   await page.getByRole("link", { name: "Настройки", exact: true }).click();

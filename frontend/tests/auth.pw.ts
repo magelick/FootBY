@@ -1,10 +1,11 @@
+import { syntheticAddress } from "./session";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 async function address(page: Page) {
   await page.setExtraHTTPHeaders({
-    "X-Forwarded-For": `192.0.2.${100 + (test.info().line % 100)}`,
+    "X-Forwarded-For": syntheticAddress(test.info()),
   });
 }
 function mailLink(email: string, route: string) {

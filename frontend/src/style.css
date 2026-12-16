@@ -462,3 +462,5 @@ progress {
   padding: 10px 8px;
   border-bottom: 1px solid #d5daeb;
 }
+
+.invitation-qr { display:block; width: min(100%, 280px); height:auto; margin:1rem auto; }

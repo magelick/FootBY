@@ -290,12 +290,14 @@ export function AuthPanel({ user }: { user?: User }) {
   const requested = location.pathname.split("/")[2] ?? "login";
   const mode = modes[requested] ? requested : "login";
   const config = modes[mode];
-  const [token, setToken] = useState(
-    () => new URLSearchParams(location.hash.slice(1)).get("token") ?? "",
+  const [token, setToken] = useState(() =>
+    location.pathname.startsWith("/auth/")
+      ? (new URLSearchParams(location.hash.slice(1)).get("token") ?? "")
+      : "",
   );
   const [done, setDone] = useState("");
   useEffect(() => {
-    if (location.hash) {
+    if (location.hash && location.pathname.startsWith("/auth/")) {
       setToken(new URLSearchParams(location.hash.slice(1)).get("token") ?? "");
       setDone("");
       navigate(location.pathname + location.search, { replace: true });
@@ -326,6 +328,7 @@ export function AuthPanel({ user }: { user?: User }) {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
       qc.setQueryData(["session"], value as User);
       const destination =
+        location.pathname === "/parent-invitations" ||
         /^\/coach\/(invitations|transfers)\/[0-9a-f-]{36}$/i.test(
           location.pathname,
         )

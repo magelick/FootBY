@@ -25,6 +25,7 @@ from accounts.serializers import (
 )
 from assessments import api as m
 from parent_access import api as g
+from parent_access import frontend as gf
 from players import api as p
 from players import frontend as pf
 from privacy import serializers as vs
@@ -287,7 +288,7 @@ def install():
         status=201,
         permission="Подтверждённый родитель; адресат из разрешённого справочника взрослых.",
     )
-    for name, inp in (("approve", g.EvidenceInput), ("reject", g.EmptyInput), ("cancel", g.EmptyInput)):
+    for name, inp in (("approve", g.EvidenceInput), ("reject", g.RejectInput), ("cancel", g.EmptyInput)):
         register(
             g.Requests,
             name,
@@ -306,7 +307,7 @@ def install():
     register(
         g.Invitations,
         "accept",
-        g.GrantOutput,
+        gf.GrantReadOutput,
         g.TokenInput,
         permission=parent + " Одноразовый токен передаётся в body, не URL.",
     )
@@ -400,6 +401,37 @@ def install():
             LifecycleOutput,
             permission="Только адресат или действующий отправитель/главный тренер; приглашение не выдаёт доступа к составу.",
         )
+
+    register(
+        gf.EvidenceChoices,
+        "get",
+        gf.EvidenceOutput,
+        many=True,
+        permission=primary,
+        parameters=[
+            OpenApiParameter("request_id", OpenApiTypes.UUID),
+            OpenApiParameter("team_id", OpenApiTypes.UUID),
+            OpenApiParameter("player_id", OpenApiTypes.UUID),
+        ],
+    )
+    register(gf.OwnGrants, "get", gf.GrantReadOutput, many=True, permission=parent)
+    register(gf.ParentCard, "get", gf.ParentCardOutput, permission=parent, parameters=[team])
+    register(gf.ParentMedia, "get", OpenApiTypes.BINARY, permission=parent)
+    register(
+        g.Invitations, "list", gf.InvitationReadOutput, many=True, permission=parent + " Либо текущий главный тренер."
+    )
+    register(g.Invitations, "retrieve", gf.InvitationReadOutput, permission=parent + " Либо текущий главный тренер.")
+    register(g.Invitations, "cancel", gf.InvitationReadOutput, g.EmptyInput, permission=primary)
+    for view in (g.Children, g.PlayerGrants):
+        register(
+            view,
+            "list",
+            gf.GrantReadOutput,
+            many=True,
+            permission=parent if view == g.Children else primary,
+            parameters=[team] if view == g.PlayerGrants else [],
+        )
+    register(g.Children, "retrieve", gf.GrantReadOutput, permission=parent)
 
     register(
         m.ParentAssessmentList,

@@ -1,7 +1,8 @@
+import { syntheticAddress } from "./session";
 import { test, expect, type Page } from "@playwright/test";
 async function login(page: Page, email: string, path = "/") {
   await page.setExtraHTTPHeaders({
-    "X-Forwarded-For": `198.51.100.${test.info().parallelIndex + 10}`,
+    "X-Forwarded-For": syntheticAddress(test.info()),
   });
   await page.goto(path);
   await page.getByLabel("Email", { exact: true }).fill(email);

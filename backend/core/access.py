@@ -39,9 +39,9 @@ def parent_policy(user, team_id, player_id, *, action, basis):
             raise PermissionDenied()
         if player_id is None:
             return
-    if (
-        action == "manage"
-        and not TeamCoach.objects.filter(
+    if action == "manage" and (
+        not coach_access(user, team_id)
+        or not TeamCoach.objects.filter(
             team_id=team_id, coach=user, role="primary", status="active", left_at__isnull=True
         ).exists()
     ):

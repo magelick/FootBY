@@ -75,6 +75,7 @@ class PlayerAccessRequest(Record):
     team_id = models.UUIDField(null=True, blank=True)
     player_id = models.UUIDField(null=True, blank=True)
     message = models.CharField(max_length=1000, blank=True)
+    decision_reason = models.CharField(max_length=40, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     expires_at = models.DateTimeField()
     resolved_at = models.DateTimeField(null=True)

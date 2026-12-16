@@ -43,11 +43,40 @@ class TokenInput(StrictSerializer):
     token = serializers.CharField(max_length=128)
 
 
+class RejectInput(StrictSerializer):
+    reason = serializers.ChoiceField(
+        choices=["authority_unconfirmed", "context_unavailable", "contact_operator"],
+        required=False,
+        default="authority_unconfirmed",
+    )
+
+
 class EmptyInput(StrictSerializer):
     pass
 
 
 class RequestOutput(serializers.ModelSerializer):
+    parent_name = serializers.SerializerMethodField()
+    coach_name = serializers.SerializerMethodField()
+    retry_at = serializers.SerializerMethodField()
+
+    def get_parent_name(self, row) -> str:
+        return f"{row.parent.first_name} {row.parent.last_name}".strip()
+
+    def get_coach_name(self, row) -> str:
+        return f"{row.target_coach.first_name} {row.target_coach.last_name}".strip()
+
+    def get_retry_at(self, row) -> str | None:
+        from datetime import timedelta
+
+        from django.conf import settings
+
+        return (
+            (row.resolved_at + timedelta(hours=getattr(settings, "FOOTBY_ACCESS_RETRY_HOURS", 48))).isoformat()
+            if row.status == "rejected" and row.resolved_at
+            else None
+        )
+
     class Meta:
         model = PlayerAccessRequest
         fields = (
@@ -57,6 +86,10 @@ class RequestOutput(serializers.ModelSerializer):
             "team_id",
             "player_id",
             "message",
+            "parent_name",
+            "coach_name",
+            "decision_reason",
+            "retry_at",
             "status",
             "created_at",
             "expires_at",
@@ -122,7 +155,15 @@ class Requests(PrivateViewSet):
 
     def get_queryset(self):
         # Expiration is checked on reads too; no scheduler is required.
-        qs = PlayerAccessRequest.objects.filter(Q(parent=self.request.user) | Q(target_coach=self.request.user))
+        user = self.request.user
+        roles = set(user.roles.values_list("role", flat=True))
+        services.account(user, "parent" if "parent" in roles else "coach")
+        allowed = Q(pk__in=[])
+        if "parent" in roles:
+            allowed |= Q(parent=user)
+        if "coach" in roles:
+            allowed |= Q(target_coach=user)
+        qs = PlayerAccessRequest.objects.filter(allowed)
         qs.filter(status="pending", expires_at__lte=timezone.now()).update(status="expired", resolved_at=timezone.now())
         return qs.order_by("-created_at")
 
@@ -154,12 +195,13 @@ class Requests(PrivateViewSet):
         r = services.resolve_request(request.user, pk, "approve", **validated(EvidenceInput, request))
         return Response(RequestOutput(r).data)
 
-    @extend_schema(request=EmptyInput, responses={200: RequestOutput})
+    @extend_schema(request=RejectInput, responses={200: RequestOutput})
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         self.get_object()
-        validated(EmptyInput, request)
-        return Response(RequestOutput(services.resolve_request(request.user, pk, "reject")).data)
+        return Response(
+            RequestOutput(services.resolve_request(request.user, pk, "reject", **validated(RejectInput, request))).data
+        )
 
     @extend_schema(request=EmptyInput, responses={200: RequestOutput})
     @action(detail=True, methods=["post"])
@@ -172,15 +214,21 @@ class Requests(PrivateViewSet):
 class Children(PrivateViewSet):
     serializer_class = GrantOutput
 
+    def get_serializer_class(self):
+        from .frontend import GrantReadOutput
+
+        return GrantReadOutput
+
     def get_queryset(self):
-        ids = []
-        for g in ParentPlayer.objects.filter(parent=self.request.user, revoked_at__isnull=True):
-            try:
-                services.require_access(self.request.user, g.team_id, g.player_id)
-                ids.append(g.pk)
-            except PermissionDenied:
-                continue
-        return ParentPlayer.objects.filter(pk__in=ids).order_by("created_at")
+        from .frontend import effective_scope
+
+        services.account(self.request.user, "parent")
+        ids = [
+            g.pk
+            for g in ParentPlayer.objects.filter(parent=self.request.user, revoked_at__isnull=True)
+            if effective_scope(g)
+        ]
+        return ParentPlayer.objects.filter(pk__in=ids).order_by("created_at", "pk")
 
     def list(self, request):
         page = self.paginate_queryset(self.get_queryset())
@@ -207,6 +255,30 @@ class Grants(PrivateViewSet):
 class Invitations(PrivateViewSet):
     serializer_class = InvitationOutput
 
+    def get_queryset(self):
+        from .frontend import invitation_rows
+
+        return invitation_rows(self.request)
+
+    def list(self, request):
+        from .frontend import InvitationReadOutput
+
+        page = self.paginate_queryset(self.get_queryset())
+        return self.get_paginated_response(InvitationReadOutput(page, many=True).data)
+
+    def retrieve(self, request, pk=None):
+        from .frontend import InvitationReadOutput
+
+        return Response(InvitationReadOutput(self.get_object()).data)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        from .frontend import InvitationReadOutput
+
+        self.get_object()
+        validated(EmptyInput, request)
+        return Response(InvitationReadOutput(services.cancel_invitation(request.user, pk)).data)
+
     @extend_schema(request=EvidenceInput, responses={201: InvitationOutput})
     def create(self, request):
         data = validated(EvidenceInput, request)
@@ -218,10 +290,12 @@ class Invitations(PrivateViewSet):
     @extend_schema(request=TokenInput, responses={200: GrantOutput, 400: ErrorSerializer, 409: ErrorSerializer})
     @action(detail=False, methods=["post"])
     def accept(self, request):
+        from .frontend import GrantReadOutput
+
         g = services.accept(request.user, validated(TokenInput, request)["token"])
         if g is None:
             raise ValidationError("Приглашение просрочено")
-        return Response(GrantOutput(g).data)
+        return Response(GrantReadOutput(g).data)
 
 
 class Coaches(PrivateViewSet):
@@ -256,9 +330,15 @@ class Notifications(PrivateViewSet):
 class PlayerGrants(PrivateViewSet):
     serializer_class = GrantOutput
 
+    def get_serializer_class(self):
+        from .frontend import GrantReadOutput
+
+        return GrantReadOutput
+
     def list(self, request, player_id=None):
         from .policy import check
 
+        services.account(request.user, "coach")
         team_id = serializers.UUIDField().run_validation(request.query_params.get("team_id"))
         check(request.user, team_id, player_id, action="manage", basis="")
         rows = ParentPlayer.objects.filter(team_id=team_id, player_id=player_id).order_by("created_at", "pk")

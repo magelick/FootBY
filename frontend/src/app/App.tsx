@@ -1,4 +1,11 @@
 import {
+  AccessRequests,
+  PlayerAccess,
+  ParentChildren,
+  ParentCardPage,
+  AcceptParentInvitation,
+} from "../features/access";
+import {
   AssessmentPage,
   CoachAssessmentHistory,
   ParentAssessmentHistory,
@@ -176,6 +183,14 @@ function Workspace({ user, role }: { user: User; role: Role }) {
         {change.error && <Alert>{change.error.message}</Alert>}
         <Routes>
           <Route
+            path="teams/:teamId/players/:playerId/access"
+            element={role === "coach" ? <PlayerAccess /> : <Denied />}
+          />
+          <Route
+            path="children/:playerId"
+            element={role === "parent" ? <ParentCardPage /> : <Denied />}
+          />
+          <Route
             path="teams/:teamId/players/:playerId/assessments"
             element={role === "coach" ? <CoachAssessmentHistory /> : <Denied />}
           />
@@ -276,23 +291,11 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           />
           <Route
             path="children"
-            element={
-              role === "parent" ? (
-                <Resource
-                  role={role}
-                  path="me/children"
-                  label="Доступные дети"
-                />
-              ) : (
-                <Denied />
-              )
-            }
+            element={role === "parent" ? <ParentChildren /> : <Denied />}
           />
           <Route
             path="access"
-            element={
-              <Resource role={role} path="access-requests" label="Доступы" />
-            }
+            element={<AccessRequests role={role} user={user} />}
           />
           <Route
             path="notifications"
@@ -371,7 +374,33 @@ export function App() {
   const qc = useQueryClient();
   const location = useLocation();
   const context = useContext();
+  const navigate = useNavigate();
   const [online, setOnline] = useState(navigator.onLine);
+  const [invitationToken, setInvitationToken] = useState(() =>
+    navigator.onLine && location.pathname === "/parent-invitations"
+      ? (new URLSearchParams(location.hash.slice(1)).get("token") ?? "")
+      : "",
+  );
+  useEffect(() => {
+    if (location.pathname === "/parent-invitations" && location.hash) {
+      setInvitationToken(
+        online && navigator.onLine
+          ? (new URLSearchParams(location.hash.slice(1)).get("token") ?? "")
+          : "",
+      );
+      navigate(location.pathname, { replace: true });
+    } else if (!online || location.pathname !== "/parent-invitations")
+      setInvitationToken("");
+  }, [location.pathname, location.hash, navigate, online]);
+  useEffect(() => {
+    if (!invitationToken) return;
+    const timer = window.setTimeout(
+      () => setInvitationToken(""),
+      5 * 60 * 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [invitationToken]);
+
   const session = useQuery({
     queryKey: ["session"],
     queryFn: async ({ signal }) => {
@@ -392,6 +421,7 @@ export function App() {
       qc.setQueryData(["session"], null);
       qc.getMutationCache().clear();
       forgetCsrf();
+      setInvitationToken("");
       setOnline(false);
     };
     const on = () => {
@@ -442,6 +472,14 @@ export function App() {
     );
   if (!session.data) return <AuthPanel key={location.pathname} />;
   const user = session.data;
+  if (location.pathname === "/parent-invitations")
+    return (
+      <AcceptParentInvitation
+        token={invitationToken}
+        clear={() => setInvitationToken("")}
+        user={user}
+      />
+    );
   if (location.pathname.startsWith("/auth/"))
     return <AuthPanel key={location.pathname} user={user} />;
   const preferred =

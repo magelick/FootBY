@@ -3,6 +3,88 @@ info:
   title: FootBY Core API
   version: 1.0.0
 paths:
+  /api/v1/access-evidence:
+    get:
+      operationId: access_evidence_list
+      description: Только главный тренер активной команды; второй тренер не управляет
+        доступом. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: request_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - access-evidence
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEvidenceOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только главный тренер активной команды; второй тренер не управляет
+        доступом.
   /api/v1/access-notifications:
     get:
       operationId: access_notifications_list
@@ -435,6 +517,17 @@ paths:
         required: true
       tags:
       - access-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RejectInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RejectInputRequest'
       security:
       - sessionCookie: []
       responses:
@@ -2398,7 +2491,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedGrantOutputList'
+                $ref: '#/components/schemas/PaginatedGrantReadOutputList'
           description: ''
         '400':
           content:
@@ -2465,7 +2558,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GrantOutput'
+                $ref: '#/components/schemas/GrantReadOutput'
           description: ''
         '400':
           content:
@@ -2919,6 +3012,73 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только передачи текущему адресату.
+  /api/v1/me/parent-grants:
+    get:
+      operationId: me_parent_grants_list
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGrantReadOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки.
   /api/v1/me/photo:
     get:
       operationId: me_photo_retrieve
@@ -4006,6 +4166,147 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Текущий родительский grant assessments; черновики и изменения
         недоступны.
+  /api/v1/parent/media/{asset_id}:
+    get:
+      operationId: parent_media_retrieve
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки.
+  /api/v1/parent/players/{player_id}:
+    get:
+      operationId: parent_players_retrieve
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParentCardOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки.
   /api/v1/parent/players/{player_id}/assessments:
     get:
       operationId: parent_players_assessments_list
@@ -4409,6 +4710,72 @@ paths:
       x-permissions: Активный тренер этой команды и действующее основание обработки;
         чужой контекст скрыт.
   /api/v1/player-invitations:
+    get:
+      operationId: player_invitations_list
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Либо текущий главный тренер. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - player-invitations
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitationReadOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Либо текущий главный тренер.
     post:
       operationId: player_invitations_create
       description: Только главный тренер активной команды; второй тренер не управляет
@@ -4436,6 +4803,141 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvitationOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только главный тренер активной команды; второй тренер не управляет
+        доступом.
+  /api/v1/player-invitations/{id}:
+    get:
+      operationId: player_invitations_retrieve
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Либо текущий главный тренер. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - player-invitations
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationReadOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Либо текущий главный тренер.
+  /api/v1/player-invitations/{id}/cancel:
+    post:
+      operationId: player_invitations_cancel_create
+      description: Только главный тренер активной команды; второй тренер не управляет
+        доступом. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные
+        owner/role не дают прав.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - player-invitations
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationReadOutput'
           description: ''
         '400':
           content:
@@ -4509,7 +5011,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GrantOutput'
+                $ref: '#/components/schemas/GrantReadOutput'
           description: ''
         '400':
           content:
@@ -4984,7 +5486,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedGrantOutputList'
+                $ref: '#/components/schemas/PaginatedGrantReadOutputList'
           description: ''
         '400':
           content:
@@ -7843,6 +8345,44 @@ components:
           format: uuid
       required:
       - evidence_id
+    EvidenceOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+        player_id:
+          type: string
+          format: uuid
+        parent_name:
+          type: string
+        contact:
+          type: string
+          format: email
+        child_name:
+          type: string
+        team_name:
+          type: string
+        scope:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - child_name
+      - contact
+      - expires_at
+      - id
+      - parent_name
+      - player_id
+      - scope
+      - team_id
+      - team_name
     FormulaEnum:
       enum:
       - percent
@@ -7886,6 +8426,61 @@ components:
       - revoked_at
       - scope
       - team_id
+    GrantReadOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        team_id:
+          type: string
+          format: uuid
+          readOnly: true
+        player_id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          readOnly: true
+        granted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        parent_name:
+          type: string
+          readOnly: true
+        child_name:
+          type: string
+          readOnly: true
+        effective_scope:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+      required:
+      - child_name
+      - effective_scope
+      - granted_at
+      - id
+      - parent_name
+      - player_id
+      - reason
+      - revoked_at
+      - scope
+      - status
+      - team_id
     InvitationOutput:
       type: object
       properties:
@@ -7897,6 +8492,48 @@ components:
       required:
       - id
       - token
+    InvitationReadOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target_email:
+          type: string
+          format: email
+          readOnly: true
+        team_id:
+          type: string
+          format: uuid
+        player_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - expires_at
+      - id
+      - player_id
+      - resolved_at
+      - status
+      - target_email
+      - team_id
     InvitationRequest:
       type: object
       properties:
@@ -8313,7 +8950,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Draft'
-    PaginatedGrantOutputList:
+    PaginatedEvidenceOutputList:
       type: object
       required:
       - count
@@ -8335,7 +8972,53 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/GrantOutput'
+            $ref: '#/components/schemas/EvidenceOutput'
+    PaginatedGrantReadOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantReadOutput'
+    PaginatedInvitationReadOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationReadOutput'
     PaginatedLifecycleOutputList:
       type: object
       required:
@@ -8543,6 +9226,67 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VersionOutput'
+    ParentCardOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        preferred_foot:
+          $ref: '#/components/schemas/PreferredFootEnum'
+        positions: {}
+        hobbies:
+          type: string
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
+        photo_id:
+          type: string
+          format: uuid
+          nullable: true
+        grant_id:
+          type: string
+          format: uuid
+        effective_scope:
+          type: array
+          items:
+            type: string
+      required:
+      - created_at
+      - effective_scope
+      - first_name
+      - grant_id
+      - id
+      - last_name
+      - photo_id
+      - status
+      - team_id
+      - team_name
+      - updated_at
     PatchedEditInputRequest:
       type: object
       properties:
@@ -8794,6 +9538,16 @@ components:
       - min_age
       - minimum
       - unit
+    ReasonEnum:
+      enum:
+      - authority_unconfirmed
+      - context_unavailable
+      - contact_operator
+      type: string
+      description: |-
+        * `authority_unconfirmed` - authority_unconfirmed
+        * `context_unavailable` - context_unavailable
+        * `contact_operator` - contact_operator
     ReasonInputRequest:
       type: object
       properties:
@@ -8836,6 +9590,13 @@ components:
       - first_name
       - last_name
       - password
+    RejectInputRequest:
+      type: object
+      properties:
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReasonEnum'
+          default: authority_unconfirmed
     RequestInputRequest:
       type: object
       properties:
@@ -8881,6 +9642,19 @@ components:
         message:
           type: string
           readOnly: true
+        parent_name:
+          type: string
+          readOnly: true
+        coach_name:
+          type: string
+          readOnly: true
+        decision_reason:
+          type: string
+          readOnly: true
+        retry_at:
+          type: string
+          nullable: true
+          readOnly: true
         status:
           allOf:
           - $ref: '#/components/schemas/RequestOutputStatusEnum'
@@ -8904,14 +9678,18 @@ components:
           readOnly: true
           nullable: true
       required:
+      - coach_name
       - created_at
+      - decision_reason
       - expires_at
       - id
       - message
       - parent
+      - parent_name
       - player_id
       - resolved_at
       - resolved_by
+      - retry_at
       - status
       - target_coach
       - team_id
