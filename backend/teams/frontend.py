@@ -2,7 +2,6 @@
 
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -14,7 +13,6 @@ from rest_framework.views import APIView
 from assessments.models import Assessment
 from core.access import processing_current
 from parent_access.models import PlayerAccessRequest
-from players.api import PlayerSerializer
 
 from . import services
 from .models import OwnershipTransfer, Team, TeamCoach, TeamEvent, TeamPlayer
@@ -121,31 +119,3 @@ class Dashboard(APIView):
                 ],
             }
         )
-
-
-class PlayerPreviewOutput(PlayerSerializer):
-    team_id = serializers.UUIDField(read_only=True)
-    team_name = serializers.CharField(read_only=True)
-
-    class Meta(PlayerSerializer.Meta):
-        fields = PlayerSerializer.Meta.fields + ("team_id", "team_name")
-
-
-class PlayerPreview(APIView):
-    @extend_schema(responses=PlayerPreviewOutput)
-    def get(self, request, team_id, player_id):
-        from .views import visible_team
-
-        team = visible_team(request, team_id)
-        if team.status != "active":
-            raise PermissionDenied("Team is restricted")
-        row = get_object_or_404(
-            TeamPlayer.objects.select_related("player"),
-            team=team,
-            player_id=player_id,
-            status="active",
-            left_at__isnull=True,
-        )
-        if not processing_current(team.pk, player_id, "profile"):
-            raise Http404
-        return Response({**PlayerSerializer(row.player).data, "team_id": str(team.pk), "team_name": team.name})

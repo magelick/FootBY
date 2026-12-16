@@ -26,6 +26,7 @@ from accounts.serializers import (
 from assessments import api as m
 from parent_access import api as g
 from players import api as p
+from players import frontend as pf
 from privacy import serializers as vs
 from privacy import views as v
 from teams import frontend as tf
@@ -371,7 +372,26 @@ def install():
     )
     register(ap.PhotoView, "delete", None, status=204)
     register(tf.Dashboard, "get", tf.DashboardOutput, permission=coach)
-    register(tf.PlayerPreview, "get", tf.PlayerPreviewOutput, permission=coach)
+    register(pf.PlayerCard, "get", pf.CardOutput, permission=coach)
+    register(pf.PlayerCard, "patch", pf.CardOutput, p.PlayerSerializer, permission=coach)
+    register(pf.AvailableBases, "get", pf.BasisOutput, many=True, permission=coach)
+    register(pf.DraftDetail, "get", p.DraftSerializer, permission=coach)
+    register(
+        p.DraftsView,
+        "get",
+        p.DraftSerializer,
+        many=True,
+        permission=coach,
+        parameters=[OpenApiParameter("team_id", OpenApiTypes.UUID, required=True)],
+    )
+    register(
+        pf.ScopedPhotoUpload,
+        "post",
+        inline_serializer("AssetId", {"id": serializers.UUIDField()}),
+        p.PhotoSerializer,
+        status=201,
+        permission=coach + " Цель photo проверяется в выбранной команде; приватное нормализованное PNG без метаданных.",
+    )
     register(tf.RemoveAssistant, "post", None, ts.ReasonSerializer, status=204, permission=primary)
     for view in (LifecycleDetail, TransferDetail):
         register(

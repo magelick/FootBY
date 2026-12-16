@@ -418,3 +418,20 @@ dd {
     display: block;
   }
 }
+
+.player-photo {
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 16px;
+  max-width: 100%;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+progress {
+  display: block;
+  max-width: 100%;
+}

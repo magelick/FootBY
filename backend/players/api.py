@@ -1,14 +1,16 @@
 import uuid
 from datetime import date
+from io import BytesIO
 from pathlib import PurePath
 
 from django.core.files.base import ContentFile
 from django.db import models, transaction
 from django.http import FileResponse, Http404
 from django.utils import timezone
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.generics import GenericAPIView
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,6 +23,9 @@ from .models import FileAsset, PlayerDraft, ProcessingBasis
 
 
 class PlayerSerializer(StrictInputMixin, serializers.ModelSerializer):
+    first_name = serializers.CharField(max_length=150, allow_blank=False)
+    last_name = serializers.CharField(max_length=150, allow_blank=False)
+
     class Meta:
         model = Player
         fields = (
@@ -38,7 +43,7 @@ class PlayerSerializer(StrictInputMixin, serializers.ModelSerializer):
         read_only_fields = ("id", "status", "created_at", "updated_at")
 
     def validate_birth_date(self, value):
-        if value > date.today():
+        if value is None or value > date.today():
             raise serializers.ValidationError("Дата рождения не может быть в будущем")
         return value
 
@@ -71,6 +76,8 @@ class PhotoSerializer(serializers.Serializer):
 
 
 def coach_access(user, team_id):
+    if not user.is_active or user.status != "active" or not user.roles.filter(role="coach").exists():
+        return False
     return TeamCoach.objects.filter(
         team_id=team_id, team__status="active", coach=user, status="active", left_at__isnull=True
     ).exists()
@@ -95,6 +102,12 @@ def active_basis(team_id, player_id, purpose):
                 & models.Q(consent__revoked_at__isnull=True)
                 & (models.Q(consent__expires_at__isnull=True) | models.Q(consent__expires_at__gt=now))
                 & models.Q(consent__purpose=purpose)
+                & models.Q(consent__document_version=models.F("document_version"))
+                & models.Q(consent__granted_at__lte=now)
+                & models.Q(consent__granted_by_id=models.F("consent__verification__representative_id"))
+                & models.Q(consent__verification__verified_at__lte=now)
+                & ~models.Q(consent__evidence_reference="")
+                & ~models.Q(consent__verification__evidence_reference="")
                 & models.Q(consent__verification__status="verified")
                 & (
                     models.Q(consent__verification__expires_at__isnull=True)
@@ -106,7 +119,9 @@ def active_basis(team_id, player_id, purpose):
     )
 
 
-def visible_membership(user, player_id, *, purpose="profile"):
+def visible_membership(user, player_id, *, purpose="profile", team_id=None):
+    if not user.is_active or user.status != "active" or not user.roles.filter(role="coach").exists():
+        return None
     memberships = TeamPlayer.objects.filter(
         player_id=player_id,
         status="active",
@@ -116,6 +131,8 @@ def visible_membership(user, player_id, *, purpose="profile"):
         team__coaches__status="active",
         team__coaches__left_at__isnull=True,
     ).distinct()
+    if team_id is not None:
+        memberships = memberships.filter(team_id=team_id)
     for membership in memberships:
         if processing_current(membership.team_id, player_id, "profile") and (
             purpose == "profile" or processing_current(membership.team_id, player_id, purpose)
@@ -124,11 +141,14 @@ def visible_membership(user, player_id, *, purpose="profile"):
     return None
 
 
-def parent_membership(user, player_id, *, purpose="profile"):
+def parent_membership(user, player_id, *, purpose="profile", team_id=None):
     from parent_access.models import ParentPlayer
     from parent_access.services import require_access
 
-    for grant in ParentPlayer.objects.filter(parent=user, player_id=player_id, revoked_at__isnull=True):
+    grants = ParentPlayer.objects.filter(parent=user, player_id=player_id, revoked_at__isnull=True)
+    if team_id is not None:
+        grants = grants.filter(team_id=team_id)
+    for grant in grants:
         try:
             require_access(user, grant.team_id, player_id, "media" if purpose == "photo" else purpose)
             if purpose != "profile":
@@ -165,7 +185,12 @@ class PlayersView(APIView):
                 )
                 .first()
             )
-            if basis is None or (basis.expires_at and basis.expires_at <= now):
+            if (
+                basis is None
+                or (basis.expires_at and basis.expires_at <= now)
+                or not basis.document_version
+                or not basis.evidence_reference
+            ):
                 raise ValidationError({"basis_id": ["Действующее основание отсутствует"]})
             if (basis.basis_type == "consent" and not basis.consent_id) or (
                 basis.consent_id and not active_unattached_consent(basis, now)
@@ -185,6 +210,12 @@ def active_unattached_consent(basis, now):
     verification = consent.verification
     return (
         consent.purpose == basis.purpose
+        and consent.document_version == basis.document_version
+        and consent.granted_at <= now
+        and consent.granted_by_id == verification.representative_id
+        and bool(consent.evidence_reference and verification.evidence_reference)
+        and verification.verified_at is not None
+        and verification.verified_at <= now
         and consent.status == "granted"
         and consent.revoked_at is None
         and (consent.expires_at is None or consent.expires_at > now)
@@ -212,7 +243,16 @@ class PlayerView(APIView):
         return Response(data.data)
 
 
-class DraftsView(APIView):
+class DraftsView(GenericAPIView):
+    serializer_class = DraftSerializer
+
+    def get(self, request):
+        team_id = serializers.UUIDField().run_validation(request.query_params.get("team_id"))
+        if not coach_access(request.user, team_id):
+            raise PermissionDenied()
+        rows = PlayerDraft.objects.filter(team_id=team_id).order_by("created_at", "pk")
+        return self.get_paginated_response(self.get_serializer(self.paginate_queryset(rows), many=True).data)
+
     def post(self, request):
         data = DraftSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -226,8 +266,8 @@ class DraftsView(APIView):
 class PhotoUploadView(APIView):
     parser_classes = (MultiPartParser,)
 
-    def post(self, request, player_id):
-        membership = visible_membership(request.user, player_id, purpose="photo")
+    def post(self, request, player_id, team_id=None):
+        membership = visible_membership(request.user, player_id, purpose="photo", team_id=team_id)
         if membership is None:
             raise Http404
         data = PhotoSerializer(data=request.data)
@@ -241,19 +281,23 @@ class PhotoUploadView(APIView):
             raise ValidationError({"file": ["Недопустимый MIME"]})
         try:
             image = Image.open(upload)
+            if image.width * image.height > 16_000_000:
+                raise ValueError
             image.verify()
             if image.format not in ("JPEG", "PNG") or image.format.lower() != upload.content_type.split("/")[1]:
                 raise ValueError
             upload.seek(0)
-            raw = upload.read(5 * 1024 * 1024 + 1)
-            if len(raw) != upload.size:
-                raise ValueError
+            with Image.open(upload) as source:
+                clean = ImageOps.exif_transpose(source).convert("RGBA")
+                clean.thumbnail((2048, 2048))
+                clean.info.clear()
+                target = BytesIO()
+                clean.save(target, format="PNG")
+                raw = target.getvalue()
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
             raise ValidationError({"file": ["Недопустимое изображение"]}) from exc
-        asset = FileAsset(
-            player_id=player_id, team_id=membership.team_id, content_type=upload.content_type, size=len(raw)
-        )
-        asset.file.save(f"{uuid.uuid4().hex}.{image.format.lower()}", ContentFile(raw), save=False)
+        asset = FileAsset(player_id=player_id, team_id=membership.team_id, content_type="image/png", size=len(raw))
+        asset.file.save(f"{uuid.uuid4().hex}.png", ContentFile(raw), save=False)
         try:
             asset.save()
         except Exception:
@@ -267,9 +311,9 @@ class MediaView(APIView):
         asset = FileAsset.objects.filter(id=asset_id).first()
         if asset is None:
             raise Http404
-        membership = visible_membership(request.user, asset.player_id, purpose="photo")
+        membership = visible_membership(request.user, asset.player_id, purpose="photo", team_id=asset.team_id)
         if membership is None or membership.team_id != asset.team_id:
-            membership = parent_membership(request.user, asset.player_id, purpose="photo")
+            membership = parent_membership(request.user, asset.player_id, purpose="photo", team_id=asset.team_id)
         if membership is None or membership.team_id != asset.team_id:
             raise Http404
         if not TeamPlayer.objects.filter(

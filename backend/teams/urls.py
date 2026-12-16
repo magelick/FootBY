@@ -1,7 +1,9 @@
 from django.urls import path
 
+from players.frontend import PlayerCard
+
 from . import views
-from .frontend import Dashboard, PlayerPreview, RemoveAssistant
+from .frontend import Dashboard, RemoveAssistant
 from .lifecycle import LifecycleDetail, TransferDetail
 
 urlpatterns = [
@@ -10,7 +12,7 @@ urlpatterns = [
     path("me/coach-invitations", views.IncomingInvitationsView.as_view()),
     path("me/ownership-transfers", views.IncomingTransfersView.as_view()),
     path("teams", views.TeamsView.as_view()),
-    path("teams/<uuid:team_id>/players/<uuid:player_id>", PlayerPreview.as_view()),
+    path("teams/<uuid:team_id>/players/<uuid:player_id>", PlayerCard.as_view()),
     path("teams/<uuid:team_id>/dashboard", Dashboard.as_view()),
     path("teams/<uuid:team_id>/coaches/<uuid:member_id>/remove", RemoveAssistant.as_view()),
     path("teams/<uuid:team_id>", views.TeamView.as_view()),

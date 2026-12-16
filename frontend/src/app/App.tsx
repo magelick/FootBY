@@ -1,11 +1,10 @@
-import { CoachInbox, CoachDecision, TeamCoaches } from "../features/coaches";
 import {
-  TeamsList,
-  TeamDetail,
-  CoachDashboard,
-  PlayerPreview,
-  PlayerEntry,
-} from "../features/teams";
+  PlayerCreate,
+  PlayerCardPage,
+  PlayerDraftPage,
+} from "../features/players";
+import { CoachInbox, CoachDecision, TeamCoaches } from "../features/coaches";
+import { TeamsList, TeamDetail, CoachDashboard } from "../features/teams";
 import { AuthPanel, RolePicker } from "../features/auth";
 import { ProfileSettings } from "../features/profile";
 import { useEffect, useState } from "react";
@@ -172,6 +171,14 @@ function Workspace({ user, role }: { user: User; role: Role }) {
         {change.error && <Alert>{change.error.message}</Alert>}
         <Routes>
           <Route
+            path="drafts/:draftId"
+            element={role === "coach" ? <PlayerDraftPage /> : <Denied />}
+          />
+          <Route
+            path="teams/:teamId/players/:playerId/edit"
+            element={role === "coach" ? <PlayerCardPage edit /> : <Denied />}
+          />
+          <Route
             path="invitations"
             element={role === "coach" ? <CoachInbox /> : <Denied />}
           />
@@ -219,11 +226,11 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           />
           <Route
             path="teams/:teamId/players/new"
-            element={role === "coach" ? <PlayerEntry /> : <Denied />}
+            element={role === "coach" ? <PlayerCreate /> : <Denied />}
           />
           <Route
             path="teams/:teamId/players/:playerId"
-            element={role === "coach" ? <PlayerPreview /> : <Denied />}
+            element={role === "coach" ? <PlayerCardPage /> : <Denied />}
           />
           <Route
             path="teams"

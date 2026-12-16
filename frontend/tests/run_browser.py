@@ -42,7 +42,7 @@ def main():
         FOOTBY_PRIVATE_MEDIA_ROOT=str(report.parent / (report.stem + "-media")),
         FOOTBY_PRIVACY_DOMAIN="accounts.privacy_domain.AccountDomain",
         FOOTBY_PRIVACY_POLICY=json.dumps(
-            {"version": "synthetic-fe02-browser-only", "request_days": 7}
+            {"version": "synthetic-fe02-browser-only", "request_days": 7, "purposes": ["profile", "photo", "assessment"], "documents": ["synthetic-fe05-browser-only"]}
         ),
     )
     server = None
@@ -56,7 +56,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         seed += """
 from teams.services import create_team, invite, resolve_invitation
 from tests.test_fe03 import child
@@ -83,6 +83,27 @@ expired_team=create_team(handover,{'name':'FE04 expired'})
 expired=invite(expired_team.pk,handover,recipient.email)
 expired.expires_at=timezone.now()-timedelta(seconds=1)
 expired.save(update_fields=['expires_at'])
+from tests.test_players import basis
+from privacy.models import ProcessingBasis as PrivacyBasis
+players_owner=CustomUser.objects.get(email='players@example.test')
+operator=CustomUser.objects.get(email='operator@example.test')
+operator.is_staff=True
+operator.is_superuser=True
+operator.save()
+empty=create_team(players_owner,{'name':'FE05 empty'})
+ready=create_team(players_owner,{'name':'FE05 ready'})
+basis(ready,operator,'profile')
+race=create_team(players_owner,{'name':'FE05 race'})
+race_assistant=CustomUser.objects.get(email='players-other@example.test')
+resolve_invitation(invite(race.pk,players_owner,race_assistant.email).pk,race_assistant,'accept')
+basis(race,operator,'profile')
+photo_team=create_team(players_owner,{'name':'FE05 photo'})
+photo_child=child(photo_team,players_owner,'Photo child')
+basis(photo_team,operator,'photo',photo_child)
+revoke_team=create_team(players_owner,{'name':'FE05 revoke'})
+revoke_child=child(revoke_team,players_owner,'Revoke child')
+basis(revoke_team,operator,'photo',revoke_child)
+PrivacyBasis.objects.create(subject_id=revoke_child.pk,scope_id=revoke_team.pk,purpose='profile',kind='other',document_version='synthetic-fe05-browser-only',reference='synthetic-operator-only',recorded_by=operator,valid_until=timezone.now()+timedelta(days=1),review_at=timezone.now()+timedelta(days=1))
 PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
 """
         subprocess.run(

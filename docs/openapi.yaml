@@ -3940,6 +3940,78 @@ paths:
       x-permissions: Только главный тренер активной команды; второй тренер не управляет
         доступом. Либо сам родитель, которому предоставлена связь.
   /api/v1/player-drafts:
+    get:
+      operationId: player_drafts_list
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - player-drafts
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDraftList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
     post:
       operationId: player_drafts_create
       description: Активный тренер этой команды и действующее основание обработки;
@@ -4014,6 +4086,73 @@ paths:
       x-permissions: Активный тренер этой команды и действующее основание обработки;
         чужой контекст скрыт. Черновик сохраняет только неидентифицирующий allowlist;
         остальные поля отбрасываются.
+  /api/v1/player-drafts/{draft_id}:
+    get:
+      operationId: player_drafts_retrieve
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: draft_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - player-drafts
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
   /api/v1/player-invitations:
     post:
       operationId: player_invitations_create
@@ -6040,6 +6179,79 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Активный тренер этой команды и действующее основание обработки;
         чужой контекст скрыт.
+  /api/v1/teams/{team_id}/player-bases:
+    get:
+      operationId: teams_player_bases_list
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBasisOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
   /api/v1/teams/{team_id}/players:
     get:
       operationId: teams_players_list
@@ -6140,7 +6352,91 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlayerPreviewOutput'
+                $ref: '#/components/schemas/CardOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт.
+    patch:
+      operationId: teams_players_partial_update
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
+      parameters:
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlayerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlayerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlayerRequest'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardOutput'
           description: ''
         '400':
           content:
@@ -6268,6 +6564,88 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только главный тренер активной команды; второй тренер не управляет
         доступом.
+  /api/v1/teams/{team_id}/players/{player_id}/photo:
+    post:
+      operationId: teams_players_photo_create
+      description: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Цель photo проверяется в выбранной команде; приватное
+        нормализованное PNG без метаданных. Изменение требует X-CSRFToken из auth/csrf;
+        Cookie sessionid. Переданные owner/role не дают прав.
+      parameters:
+      - in: path
+        name: player_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: team_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - teams
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhotoRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetId'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Активный тренер этой команды и действующее основание обработки;
+        чужой контекст скрыт. Цель photo проверяется в выбранной команде; приватное
+        нормализованное PNG без метаданных.
   /api/v1/teams/{team_id}/transfer-ownership:
     get:
       operationId: teams_transfer_ownership_list
@@ -6683,6 +7061,28 @@ components:
       description: |-
         * `consent` - Consent
         * `other` - Other approved basis
+    BasisOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        basis_type:
+          type: string
+        document_version:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - basis_type
+      - document_version
+      - expires_at
+      - id
+      - purpose
     BasisRequest:
       type: object
       properties:
@@ -6728,6 +7128,70 @@ components:
     BlankEnum:
       enum:
       - ''
+    CardOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        preferred_foot:
+          $ref: '#/components/schemas/PreferredFootEnum'
+        positions: {}
+        hobbies:
+          type: string
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        team_id:
+          type: string
+          format: uuid
+        team_name:
+          type: string
+        can_edit:
+          type: boolean
+        can_photo:
+          type: boolean
+        can_assess:
+          type: boolean
+        can_manage_access:
+          type: boolean
+        photo_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - can_assess
+      - can_edit
+      - can_manage_access
+      - can_photo
+      - created_at
+      - first_name
+      - id
+      - last_name
+      - photo_id
+      - status
+      - team_id
+      - team_name
+      - updated_at
     CoachMembership:
       type: object
       properties:
@@ -7444,6 +7908,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Basis'
+    PaginatedBasisOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BasisOutput'
     PaginatedCoachMembershipList:
       type: object
       required:
@@ -7536,6 +8023,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Deletion'
+    PaginatedDraftList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Draft'
     PaginatedGrantOutputList:
       type: object
       required:
@@ -7781,9 +8291,11 @@ components:
       properties:
         first_name:
           type: string
+          minLength: 1
           maxLength: 150
         last_name:
           type: string
+          minLength: 1
           maxLength: 150
         birth_date:
           type: string
@@ -7877,7 +8389,9 @@ components:
           readOnly: true
       required:
       - created_at
+      - first_name
       - id
+      - last_name
       - status
       - updated_at
     PlayerMembership:
@@ -7907,53 +8421,6 @@ components:
       - last_name
       - player_id
       - shirt_number
-    PlayerPreviewOutput:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        first_name:
-          type: string
-          maxLength: 150
-        last_name:
-          type: string
-          maxLength: 150
-        birth_date:
-          type: string
-          format: date
-          nullable: true
-        preferred_foot:
-          $ref: '#/components/schemas/PreferredFootEnum'
-        positions: {}
-        hobbies:
-          type: string
-        status:
-          type: string
-          readOnly: true
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
-        updated_at:
-          type: string
-          format: date-time
-          readOnly: true
-        team_id:
-          type: string
-          format: uuid
-          readOnly: true
-        team_name:
-          type: string
-          readOnly: true
-      required:
-      - created_at
-      - id
-      - status
-      - team_id
-      - team_name
-      - updated_at
     PositionGroupEnum:
       enum:
       - goalkeeper
