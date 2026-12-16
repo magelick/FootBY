@@ -1,6 +1,62 @@
 # FootBY
 
-Основа backend FootBY Core по BE-01: аккаунты, сессионная авторизация, роли и OpenAPI.
+FootBY Core: кабинеты тренера и родителя, команды, карточки футболистов, оценивание и управление доступом.
+
+## Локальный запуск всего приложения
+
+Нужны Docker Desktop и Docker Compose v2. Команды выполняются из корня репозитория;
+Python и Node.js на хосте для этого способа не требуются.
+
+```sh
+cp -n .env.example .env
+# Замените FOOTBY_DB_PASSWORD и FOOTBY_SECRET_KEY в .env на локальные секреты.
+docker compose up -d --build --wait
+docker compose ps
+```
+
+- Приложение: http://localhost:5173
+- Backend: http://localhost:8000/api/v1/
+- OpenAPI: http://localhost:8000/api/v1/schema/
+- Django admin: http://localhost:8000/admin/
+
+Compose запускает PostgreSQL, Django и Vite. После готовности БД backend автоматически
+применяет миграции; frontend ждёт готовности backend. Vite пересылает `/api` на backend
+внутри Docker-сети, сохраняя один origin для браузерной сессии и CSRF. Используйте
+`localhost` последовательно, включая ссылки из писем.
+
+Локально включён Django DEBUG для HTTP и отключены Secure cookies. Письма регистрации
+и восстановления выводятся в логи вместо отправки через SMTP:
+
+```sh
+docker compose logs -f backend
+```
+
+Исходники подключены с хоста: Django и Vite подхватывают изменения автоматически.
+`node_modules` изолирован внутри контейнера. После изменения зависимостей пересоберите
+образы и обновите анонимный volume зависимостей frontend:
+
+```sh
+docker compose up -d --build --renew-anon-volumes --wait
+```
+
+Данные PostgreSQL и приватные фото сохраняются в именованных volumes при остановке
+и пересоздании контейнеров. Остановка приложения:
+
+```sh
+docker compose down
+```
+
+Операторский аккаунт для Django admin создаётся отдельно:
+
+```sh
+docker compose exec backend python manage.py createsuperuser
+```
+
+Демоданные автоматически не создаются. Для полного сценария на синтетических данных
+нужны основания обработки, утверждённая тестовая методика, CoachDirectory и AccessEvidence;
+их отсутствие закрывает соответствующие действия. Подробности — в
+[BE-03](backend/README-BE03.md), [FE-06](docs/FE-06.md) и [FE-07](docs/FE-07.md).
+Этот Compose предназначен для локальной разработки на вымышленных данных.
 
 ## Backend (Python 3.13)
 
@@ -19,9 +75,9 @@ npm ci
 ./node_modules/.bin/playwright install chromium
 ```
 
-Команды сборки и проверок из `frontend/package.json` начнут работать после добавления исходников, конфигураций и тестов.
+Команды сборки и проверок: `npm run build`, `npm run lint`, `npm test`.
 
-## Локальная база
+## Локальная база для запуска без контейнеров приложения
 
 ```sh
 cp -n .env.example .env
@@ -38,6 +94,10 @@ docker compose ps
 
 ```sh
 export FOOTBY_SECRET_KEY='replace-with-a-random-local-secret'
+export FOOTBY_DEBUG=1
+set -a
+source .env
+set +a
 backend/.venv/bin/python backend/manage.py migrate
 backend/.venv/bin/python backend/manage.py runserver
 ```
