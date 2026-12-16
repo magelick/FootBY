@@ -1,8 +1,11 @@
 from django.urls import path
 
-from . import frontend, views
+from . import frontend, notifications, views
 
 urlpatterns = [
+    path("notifications/unread", notifications.Unread.as_view()),
+    path("notifications/read-all", notifications.ReadAll.as_view()),
+    path("notifications/<uuid:pk>/open", notifications.OpenNotification.as_view()),
     path("me/player-consents/<uuid:consent_id>/revoke", frontend.LegacyConsentRevoke.as_view()),
     path("parent/privacy-contexts", frontend.PrivacySubjects.as_view()),
     path("parent/privacy-contexts/<uuid:evidence_id>", frontend.PrivacyContext.as_view()),

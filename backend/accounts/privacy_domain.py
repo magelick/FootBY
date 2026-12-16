@@ -10,8 +10,10 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from accounts.models import CustomUser
 from core.access import AccessDomain
 from parent_access.models import AccessAudit, ParentPlayer
+from privacy.events import emit
 from teams.models import Team, TeamCoach, TeamEvent
 
 
@@ -78,6 +80,18 @@ class AccountDomain(AccessDomain):
                     TeamEvent.objects.create(
                         team=team, actor=user, coach=user, action="coach_left", reason="Account deletion requested"
                     )
+                # Notification recipient FK locks must not wait behind a parent
+                # transition that can itself be waiting for a grant held here.
+                parent_ids = (
+                    ParentPlayer.objects.filter(revoked_at__isnull=True)
+                    .filter(Q(parent=user) | Q(granted_by=user))
+                    .order_by("parent_id")
+                    .values_list("parent_id", flat=True)
+                    .distinct()
+                )
+                for parent_id in parent_ids:
+                    if parent_id != user.pk:
+                        CustomUser.objects.select_for_update(nowait=True).get(pk=parent_id)
                 grants = (
                     ParentPlayer.objects.select_for_update(nowait=True)
                     .filter(revoked_at__isnull=True)
@@ -92,6 +106,7 @@ class AccountDomain(AccessDomain):
                     )
                     grant.save(update_fields=["revoked_at", "revoked_by", "reason"])
                     AccessAudit.objects.create(actor=user, action="revoked", resource_id=grant.pk, reason=grant.reason)
+                    emit("access_revoked", user, grant, [grant.parent], resource_type="access_lifecycle")
         except OperationalError as error:
             if getattr(error.__cause__, "sqlstate", None) == "55P03":
                 raise AccountTransitionConflict() from error

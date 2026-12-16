@@ -29,6 +29,7 @@ from parent_access import frontend as gf
 from players import api as p
 from players import frontend as pf
 from privacy import frontend as vf
+from privacy import notifications as vn
 from privacy import serializers as vs
 from privacy import views as v
 from teams import frontend as tf
@@ -442,6 +443,46 @@ def install():
             parameters=[team] if view == g.PlayerGrants else [],
         )
     register(g.Children, "retrieve", gf.GrantReadOutput, permission=parent)
+
+    notification_role = OpenApiParameter("role", str, enum=["coach", "parent"])
+    register(
+        vn.Unread,
+        "get",
+        vn.CounterOutput,
+        parameters=[notification_role],
+        permission="Полный счётчик только текущих разрешённых уведомлений выбранной назначенной роли, до пагинации.",
+    )
+    register(
+        vn.ReadAll,
+        "post",
+        vn.ReadAllOutput,
+        g.EmptyInput,
+        parameters=[notification_role],
+        permission="Атомарная отметка всех текущих разрешённых уведомлений получателя, включая все страницы.",
+    )
+    register(
+        vn.OpenNotification,
+        "get",
+        vn.TargetOutput,
+        parameters=[notification_role],
+        permission="Только получатель и текущие права выбранной роли; фиксированный относительный маршрут, старый недоступный объект404 без данных ребёнка.",
+    )
+    register(
+        v.NotificationList,
+        "get",
+        vs.NotificationSerializer,
+        many=True,
+        parameters=[notification_role],
+        permission="Только получатель; при role строгий текущий контекст, legacy безrole сохраняет существующий resolver.",
+    )
+    register(
+        v.NotificationRead,
+        "post",
+        vs.NotificationSerializer,
+        g.EmptyInput,
+        parameters=[notification_role],
+        permission="Получатель и текущее право роли; повторное прочтение идемпотентно.",
+    )
 
     register(
         vf.LegacyConsentRevoke,

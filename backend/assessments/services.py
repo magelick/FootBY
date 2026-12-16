@@ -5,6 +5,8 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
+from privacy.events import assessment_recipients, emit
+
 from .access import context
 from .models import AgeCategory, Assessment, AssessmentMetric, MethodologyVersion, TestProtocol
 
@@ -193,6 +195,7 @@ def publish(assessment_id, actor):
     assessment.is_current = True
     assessment.published_at = timezone.now()
     assessment.save()
+    emit("assessment_published", actor, assessment, assessment_recipients(assessment, actor))
     return assessment
 
 

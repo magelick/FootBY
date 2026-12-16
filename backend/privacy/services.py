@@ -12,6 +12,7 @@ from accounts.models import AuthIdentity, CustomUser, OneTimeToken
 
 from .integration import domain
 from .models import AccountDeletionRequest, AuditLog, Consent, DataSubjectRequest, Notification, ProcessingBasis
+from .notification_types import MESSAGES
 
 
 def policy():
@@ -199,37 +200,53 @@ def finalize_deletion(actor, item_id, result):
     return item
 
 
-def visible_notification(item, user):
-    return user.is_active and domain().can_view(user, item.resource_type, item.resource_id)
+def visible_notification(item, user, role=None):
+    adapter = domain()
+    if role:
+        checker = getattr(adapter, "can_view_in_role", None)
+        return bool(user.is_active and checker and checker(user, item.resource_type, item.resource_id, role))
+    return user.is_active and adapter.can_view(user, item.resource_type, item.resource_id)
 
 
 @transaction.atomic
-def notify(recipient, event_key, resource_type, resource_id, *, email=False):
+def notify(recipient, event_key, resource_type, resource_id, *, email=False, kind="access_changed"):
     # No caller-supplied payload: persistent content cannot contain child details.
-    item, created = Notification.objects.get_or_create(
+    if kind not in MESSAGES:
+        raise ValueError("Unsupported notification type")
+    item, _created = Notification.objects.get_or_create(
         recipient=recipient,
         event_key=event_key,
         defaults={
-            "type": "access_changed",
+            "type": kind,
             "resource_type": resource_type,
             "resource_id": resource_id,
-            "safe_payload": {"message": "Права доступа изменились"},
+            "safe_payload": {"message": MESSAGES[kind]},
             "email_requested": email,
         },
     )
-    if created and email:
+    if email and not item.email_requested:
+        item.email_requested = True
+        item.save(update_fields=["email_requested"])
+    if email and not item.email_delivered_at:
         transaction.on_commit(lambda: deliver(item.pk), robust=True)
     return item
 
 
 @transaction.atomic
 def deliver(item_id):
-    item = Notification.objects.select_for_update().select_related("recipient").get(pk=item_id)
-    if not item.email_requested or item.email_delivered_at or not visible_notification(item, item.recipient):
+    item = Notification.objects.select_for_update(of=("self",)).select_related("recipient").get(pk=item_id)
+    if not item.email_requested or item.email_delivered_at:
+        return
+    if not visible_notification(item, item.recipient):
+        item.email_requested = False
+        item.save(update_fields=["email_requested"])
         return
     send_mail(
         "FootBY",
-        "Права доступа изменились. Откройте кабинет FootBY.",
+        MESSAGES.get(item.type, MESSAGES["access_changed"])
+        + ". Откройте кабинет FootBY: "
+        + settings.FRONTEND_BASE_URL.rstrip("/")
+        + "/",
         settings.DEFAULT_FROM_EMAIL,
         [item.recipient.email],
     )

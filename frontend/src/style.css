@@ -474,3 +474,5 @@ progress {
 .field > * { min-width: 0; }
 input[type="file"] { width: 100%; min-width: 0; }
 input[type="checkbox"] { justify-self: start; }
+
+.notification-bell { gap:6px; padding:8px; flex-shrink:0; }

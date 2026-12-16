@@ -4064,8 +4064,8 @@ paths:
   /api/v1/notifications:
     get:
       operationId: notifications_list
-      description: Только получатель и актуальное право чтения ресурса. Ответы не
-        кешируются.
+      description: Только получатель; при role строгий текущий контекст, legacy безrole
+        сохраняет существующий resolver. Ответы не кешируются.
       parameters:
       - name: page
         required: false
@@ -4073,6 +4073,13 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
       tags:
       - notifications
       security:
@@ -4126,13 +4133,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
-      x-permissions: Только получатель и актуальное право чтения ресурса.
-  /api/v1/notifications/{id}/read:
-    post:
-      operationId: notifications_read_create
-      description: Только получатель с текущим доступом к ресурсу. Изменение требует
-        X-CSRFToken из auth/csrf; Cookie sessionid. Переданные owner/role не дают
-        прав.
+      x-permissions: Только получатель; при role строгий текущий контекст, legacy
+        безrole сохраняет существующий resolver.
+  /api/v1/notifications/{id}/open:
+    get:
+      operationId: notifications_open_retrieve
+      description: Только получатель и текущие права выбранной роли; фиксированный
+        относительный маршрут, старый недоступный объект404 без данных ребёнка. Ответы
+        не кешируются.
       parameters:
       - in: path
         name: id
@@ -4140,6 +4148,88 @@ paths:
           type: string
           format: uuid
         required: true
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только получатель и текущие права выбранной роли; фиксированный
+        относительный маршрут, старый недоступный объект404 без данных ребёнка.
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: notifications_read_create
+      description: Получатель и текущее право роли; повторное прочтение идемпотентно.
+        Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные owner/role
+        не дают прав.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
       tags:
       - notifications
       security:
@@ -4193,7 +4283,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
-      x-permissions: Только получатель с текущим доступом к ресурсу.
+      x-permissions: Получатель и текущее право роли; повторное прочтение идемпотентно.
+  /api/v1/notifications/read-all:
+    post:
+      operationId: notifications_read_all_create
+      description: Атомарная отметка всех текущих разрешённых уведомлений получателя,
+        включая все страницы. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
+        Переданные owner/role не дают прав.
+      parameters:
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Атомарная отметка всех текущих разрешённых уведомлений получателя,
+        включая все страницы.
+  /api/v1/notifications/unread:
+    get:
+      operationId: notifications_unread_retrieve
+      description: Полный счётчик только текущих разрешённых уведомлений выбранной
+        назначенной роли, до пагинации. Ответы не кешируются.
+      parameters:
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
+      tags:
+      - notifications
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CounterOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Полный счётчик только текущих разрешённых уведомлений выбранной
+        назначенной роли, до пагинации.
   /api/v1/ownership-transfers/{lifecycle_id}:
     get:
       operationId: ownership_transfers_retrieve
@@ -8734,6 +8961,14 @@ components:
       - team_id
       - tested_on
       - version
+    CounterOutput:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+          minimum: 0
+      required:
+      - unread_count
     CreateInputRequest:
       type: object
       properties:
@@ -10316,6 +10551,18 @@ components:
       - min_age
       - minimum
       - unit
+    ReadAllOutput:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+          minimum: 0
+        updated:
+          type: integer
+          minimum: 0
+      required:
+      - unread_count
+      - updated
     ReasonEnum:
       enum:
       - authority_unconfirmed
@@ -10610,6 +10857,13 @@ components:
       description: |-
         * `pending` - Pending
         * `resolved` - Resolved
+    TargetOutput:
+      type: object
+      properties:
+        target:
+          type: string
+      required:
+      - target
     Team:
       type: object
       properties:

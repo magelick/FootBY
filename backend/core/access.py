@@ -96,7 +96,16 @@ class AccessDomain:
             .exists()
         )
 
+    def can_view_in_role(self, user, resource_type, resource_id, role):
+        from privacy.notification_access import resolve
+
+        return bool(resolve(user, resource_type, resource_id, role))
+
     def can_view(self, user, resource_type, resource_id):
+        from privacy.notification_access import LIFECYCLES, service_visible
+
+        if resource_type in LIFECYCLES:
+            return service_visible(user, resource_type, resource_id)
         from assessments.models import Assessment
         from parent_access.models import ParentPlayer
         from parent_access.services import require_access

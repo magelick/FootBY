@@ -1,5 +1,4 @@
 from django.http import Http404
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
@@ -174,21 +173,15 @@ class NotificationList(generics.ListAPIView):
 
     def get_queryset(self):
         # Filter BEFORE pagination; never emit stale references, counts or payload.
-        ids = [
-            item.pk
-            for item in Notification.objects.filter(recipient=self.request.user)
-            if services.visible_notification(item, self.request.user)
-        ]
+        from .notifications import visible_ids
+
+        ids = visible_ids(self.request, legacy=True)
         return Notification.objects.filter(pk__in=ids).order_by("-created_at", "id")
 
 
 class NotificationRead(APIView):
     @extend_schema(request=None, responses=NotificationSerializer)
     def post(self, request, pk):
-        item = Notification.objects.filter(pk=pk, recipient=request.user).first()
-        if item is None or not services.visible_notification(item, request.user):
-            raise Http404
-        if not item.read_at:
-            item.read_at = timezone.now()
-            item.save(update_fields=["read_at"])
-        return Response(NotificationSerializer(item).data)
+        from .notifications import mark_one
+
+        return Response(NotificationSerializer(mark_one(request, pk)).data)

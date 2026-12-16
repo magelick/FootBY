@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 
 from django.db.models import Q
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -164,7 +163,7 @@ class Requests(PrivateViewSet):
         if "coach" in roles:
             allowed |= Q(target_coach=user)
         qs = PlayerAccessRequest.objects.filter(allowed)
-        qs.filter(status="pending", expires_at__lte=timezone.now()).update(status="expired", resolved_at=timezone.now())
+        services.expire_access_requests(qs)
         return qs.order_by("-created_at")
 
     def list(self, request):

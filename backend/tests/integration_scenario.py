@@ -32,7 +32,7 @@ def main():
     )
     if result.returncode:
         return result.returncode
-    cases = ET.parse(junit).getroot().iter("testcase")
+    cases = list(ET.parse(junit).getroot().iter("testcase"))
     concurrency = [
         case
         for case in cases
@@ -40,11 +40,26 @@ def main():
         == "test_fe02_postgres_concurrent_leave_and_account_deletion_returns_retry_without_deadlock"
     ]
     assert len(concurrency) == 1 and not list(concurrency[0])
+    notification_cases = [
+        case
+        for case in cases
+        if case.attrib.get("name")
+        in {
+            "test_fe09_notification_rollback_retry_concurrent_delivery",
+            "test_fe09_account_cleanup_does_not_wait_for_busy_parent_notification_recipient",
+        }
+    ]
+    assert len(notification_cases) == 2 and all(not list(case) for case in notification_cases)
     report.write_text(
         json.dumps(
             {
                 "schema_version": 1,
-                "observations": {"postgresql_version": 17, "suite_passed": True, "account_concurrency_passed": True},
+                "observations": {
+                    "postgresql_version": 17,
+                    "suite_passed": True,
+                    "account_concurrency_passed": True,
+                    "notification_concurrency_passed": True,
+                },
             }
         )
     )

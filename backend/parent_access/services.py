@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, Throttled, Val
 
 from accounts.models import CustomUser, UserRole
 from accounts.views import Conflict
+from privacy.events import emit, expire_access_requests
 
 from . import policy
 from .models import (
@@ -87,7 +88,7 @@ def create_request(parent, coach, *, team_id=None, player_id=None, message=""):
         policy.check(coach, team_id, player_id, action="request")
     now = timezone.now()
     previous = PlayerAccessRequest.objects.filter(parent=parent, target_coach=coach)
-    previous.filter(status="pending", expires_at__lte=now).update(status="expired", resolved_at=now)
+    expire_access_requests(previous)
     if previous.filter(status="pending").exists():
         raise Conflict("Запрос уже ожидает решения")
     if previous.filter(
@@ -107,6 +108,7 @@ def create_request(parent, coach, *, team_id=None, player_id=None, message=""):
         expires_at=now + timedelta(days=getattr(settings, "FOOTBY_ACCESS_REQUEST_DAYS", 7)),
     )
     audit(parent, "request", r)
+    emit("access_request_created", parent, r, [coach])
     return r
 
 
@@ -166,6 +168,14 @@ def resolve_request(actor, pk, action, evidence_id=None, reason=""):
     r.resolved_at, r.resolved_by = now, actor
     r.save()
     audit(actor, r.status, r)
+    recipients = (
+        [r.parent, r.target_coach]
+        if r.status == "expired"
+        else [r.target_coach]
+        if r.status == "cancelled"
+        else [r.parent]
+    )
+    emit(f"access_request_{r.status}", actor, r, recipients)
     return r
 
 
@@ -190,6 +200,7 @@ def invite(actor, evidence_id):
         expires_at=timezone.now() + timedelta(hours=getattr(settings, "FOOTBY_ACCESS_INVITATION_HOURS", 24)),
     )
     audit(actor, "invite", invitation)
+    emit("player_invitation_created", actor, invitation, [parent])
     # Only the secret token is returned; the frontend builds a child-data-free URL.
     return invitation, raw
 
@@ -206,6 +217,7 @@ def accept(actor, raw):
     if i.expires_at <= timezone.now():
         i.status, i.resolved_at = "expired", timezone.now()
         i.save()
+        emit("player_invitation_expired", actor, i, [i.parent, i.invited_by])
         return None
     e = evidence_for(i.evidence_id, actor)
     # Revalidate issuer authority at acceptance, not only issuance.
@@ -214,6 +226,7 @@ def accept(actor, raw):
     i.status, i.resolved_at = "approved", timezone.now()
     i.save()
     audit(actor, "accept", i)
+    emit("player_invitation_accepted", actor, i, [i.parent, i.invited_by])
     return grant
 
 
@@ -260,10 +273,17 @@ def revoke(actor, pk, reason):
     if not g.revoked_at:
         g.revoked_at, g.revoked_by, g.reason = timezone.now(), actor, reason
         g.save()
-        PlayerInvitation.objects.filter(
-            parent=g.parent, evidence__team_id=g.team_id, evidence__player_id=g.player_id, status="pending"
-        ).update(status="cancelled", resolved_at=timezone.now())
+        pending = list(
+            PlayerInvitation.objects.filter(
+                parent=g.parent, evidence__team_id=g.team_id, evidence__player_id=g.player_id, status="pending"
+            )
+        )
+        for item in pending:
+            item.status, item.resolved_at = "cancelled", timezone.now()
+            item.save(update_fields=["status", "resolved_at"])
+            emit("player_invitation_cancelled", actor, item, [item.parent, item.invited_by])
         audit(actor, "revoke", g, reason)
+        emit("access_revoked", actor, g, [g.parent], resource_type="access_lifecycle")
     return g
 
 
@@ -290,4 +310,5 @@ def cancel_invitation(actor, pk):
     item.resolved_at = timezone.now()
     item.save(update_fields=["status", "resolved_at"])
     audit(actor, item.status, item)
+    emit(f"player_invitation_{item.status}", actor, item, [item.parent, item.invited_by])
     return item

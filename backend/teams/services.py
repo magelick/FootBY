@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import UserRole
 from accounts.views import Conflict
+from privacy.events import email_recipients, emit
 
 from .models import CoachInvitation, OwnershipTransfer, Team, TeamCoach, TeamEvent, TeamPlayer
 
@@ -56,14 +57,18 @@ def invite(team_id, user, email):
     existing = CoachInvitation.objects.filter(team=team, email__iexact=email, status="pending").first()
     if existing:
         if existing.expires_at > timezone.now():
+            emit("coach_invitation_created", user, existing, email_recipients(existing.email))
             return existing
         existing.status = CoachInvitation.Status.EXPIRED
         existing.resolved_at = timezone.now()
         existing.save(update_fields=["status", "resolved_at"])
+        emit("coach_invitation_expired", None, existing, [existing.created_by, *email_recipients(existing.email)])
     try:
-        return CoachInvitation.objects.create(
+        row = CoachInvitation.objects.create(
             team=team, email=email, created_by=user, expires_at=timezone.now() + timedelta(days=7)
         )
+        emit("coach_invitation_created", user, row, email_recipients(email))
+        return row
     except IntegrityError as exc:
         raise Conflict("Приглашение уже существует") from exc
 
@@ -80,6 +85,7 @@ def resolve_invitation(invitation_id, user, action):
         row.status = CoachInvitation.Status.EXPIRED
         row.resolved_at = timezone.now()
         row.save(update_fields=["status", "resolved_at"])
+        emit("coach_invitation_expired", None, row, [row.created_by, *email_recipients(row.email)])
         return row
     if action == "cancel":
         membership(team, user, primary=True)
@@ -120,6 +126,7 @@ def resolve_invitation(invitation_id, user, action):
             raise ValidationError("Недопустимое действие")
     row.resolved_at = timezone.now()
     row.save(update_fields=["status", "resolved_at"])
+    emit(f"coach_invitation_{row.status}", user, row, [row.created_by, *email_recipients(row.email)])
     return row
 
 
@@ -134,12 +141,15 @@ def create_transfer(team_id, user, recipient, reason):
         raise Conflict("Получатель должен быть действующим вторым тренером")
     if OwnershipTransfer.objects.filter(team=team, status="pending", expires_at__gt=timezone.now()).exists():
         raise Conflict("Передача уже ожидает решения")
-    OwnershipTransfer.objects.filter(team=team, status="pending", expires_at__lte=timezone.now()).update(
-        status="expired", resolved_at=timezone.now()
-    )
-    return OwnershipTransfer.objects.create(
+    for old in OwnershipTransfer.objects.filter(team=team, status="pending", expires_at__lte=timezone.now()):
+        old.status, old.resolved_at = "expired", timezone.now()
+        old.save(update_fields=["status", "resolved_at"])
+        emit("ownership_transfer_expired", None, old, [old.created_by, old.recipient])
+    row = OwnershipTransfer.objects.create(
         team=team, recipient=recipient, created_by=user, expires_at=timezone.now() + timedelta(days=7), reason=reason
     )
+    emit("ownership_transfer_created", user, row, [recipient])
+    return row
 
 
 @transaction.atomic
@@ -154,6 +164,7 @@ def resolve_transfer(transfer_id, user, action):
         row.status = "expired"
         row.resolved_at = timezone.now()
         row.save(update_fields=["status", "resolved_at"])
+        emit("ownership_transfer_expired", None, row, [row.created_by, row.recipient])
         return row
     if action == "cancel":
         membership(team, user, primary=True)
@@ -187,6 +198,7 @@ def resolve_transfer(transfer_id, user, action):
         raise ValidationError("Недопустимое действие")
     row.resolved_at = timezone.now()
     row.save(update_fields=["status", "resolved_at"])
+    emit(f"ownership_transfer_{row.status}", user, row, [row.created_by, row.recipient])
     return row
 
 

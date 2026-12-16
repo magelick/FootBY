@@ -57,7 +57,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach']),('assess-coach',['coach']),('assess-parent',['parent']),('access-coach',['coach']),('access-parent',['parent']),('access-invite',['parent']),('access-stranger',['parent']),('access-scope',['parent']),('privacy-coach',['coach']),('privacy-parent',['parent']),('privacy-dual',['coach','parent']),('privacy-legacy',['parent']),('privacy-history',['parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach']),('assess-coach',['coach']),('assess-parent',['parent']),('access-coach',['coach']),('access-parent',['parent']),('access-invite',['parent']),('access-stranger',['parent']),('access-scope',['parent']),('privacy-coach',['coach']),('privacy-parent',['parent']),('privacy-dual',['coach','parent']),('privacy-legacy',['parent']),('privacy-history',['parent']),('notify-coach',['coach']),('notify-parent',['parent']),('notify-invite',['parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         seed += """
 from teams.services import create_team, invite, resolve_invitation
 from tests.test_fe03 import child
@@ -202,6 +202,26 @@ from teams.services import archive_team
 grant_consent(operator,dict(representative=history_parent,subject_id=history_child.pk,scope_id=history_team.pk,purpose='photo',document_version=privacy_doc.version,authority_reference=history_evidence.verification,review_at=privacy_doc.review_at))
 archive_team(history_team.pk,privacy_coach,'Synthetic archival only')
 
+notify_coach=CustomUser.objects.get(email='notify-coach@example.test')
+notify_coach.first_name='Notify'
+notify_coach.last_name='Coach'
+notify_coach.save()
+notify_parent=CustomUser.objects.get(email='notify-parent@example.test')
+notify_parent.first_name='Notify'
+notify_parent.last_name='Parent'
+notify_parent.save()
+CoachDirectory.objects.create(coach=notify_coach,listed=True,approved_by=operator)
+notify_team=create_team(notify_coach,{'name':'FE09 team'})
+notify_child=child(notify_team,notify_coach,'Notify child')
+basis(notify_team,operator,'photo',notify_child)
+basis(notify_team,operator,'assessment',notify_child)
+uploader.force_authenticate(notify_coach)
+uploader.post(f'/api/v1/players/{notify_child.pk}/photo',{'file':image_upload()},format='multipart')
+for recipient in [notify_parent,CustomUser.objects.get(email='notify-invite@example.test')]:
+ AccessEvidence.objects.create(parent=recipient,team_id=notify_team.pk,player_id=notify_child.pk,verification='synthetic-fe09-proof',basis='synthetic-fe09-only',scope=['profile','assessments','media'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+notify_data=input_data(str(notify_team.pk),version1,protocols1)
+notify_data['tested_on']=date(2026,6,14)
+assessment_services.create(notify_coach,notify_child.pk,notify_data)
 PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
 """
         subprocess.run(

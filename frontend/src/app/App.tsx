@@ -1,4 +1,10 @@
 import {
+  NotificationBell,
+  NotificationCentre,
+  NotificationOpen,
+  ParentInvitationStatus,
+} from "../features/notifications";
+import {
   ParentHome,
   PrivacyLinks,
   PrivacyRequests,
@@ -43,80 +49,11 @@ import {
   Badge,
   Button,
   Confirm,
-  DataList,
   ErrorState,
   Field,
   Select,
   Skeleton,
 } from "../shared/ui";
-function Resource({
-  path,
-  label,
-  role,
-}: {
-  path: string;
-  label: string;
-  role: Role;
-}) {
-  const [denied, setDenied] = useState<Error | null>(null);
-  const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: [role, path],
-    queryFn: ({ signal }) => api<unknown>(path, { signal }),
-    retry: false,
-    enabled: !denied,
-    refetchInterval: 30000,
-  });
-  useEffect(() => {
-    if (
-      query.error instanceof ApiError &&
-      [401, 403, 404].includes(query.error.status)
-    ) {
-      setDenied(query.error);
-      void qc.cancelQueries();
-      qc.removeQueries({
-        predicate: (q) => q.queryKey[0] !== "session",
-      });
-      void qc.invalidateQueries({ queryKey: ["session"] });
-    }
-  }, [query.error, qc, path]);
-  useEffect(() => setDenied(null), [path]);
-  if (denied) return <Alert>{denied.message}</Alert>;
-  if (query.isPending) return <Skeleton />;
-  if (query.error)
-    return (
-      <ErrorState error={query.error} retry={() => void query.refetch()} />
-    );
-  const result = query.data;
-  const records = Array.isArray(result)
-    ? result
-    : result &&
-        typeof result === "object" &&
-        "results" in result &&
-        Array.isArray(result.results)
-      ? result.results
-      : [];
-  return (
-    <section className="card">
-      <h2>{label}</h2>
-      <DataList
-        items={records.map(
-          (
-            item: {
-              id: string;
-              name?: string;
-              title?: string;
-            },
-            i,
-          ) => ({
-            id: String(item.id ?? i),
-            label: item.name ?? item.title ?? "Доступная запись",
-          }),
-        )}
-      />
-    </section>
-  );
-}
 function Workspace({ user, role }: { user: User; role: Role }) {
   const context = useContext();
   const navigate = useNavigate();
@@ -166,6 +103,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
             FOOTBY
           </Link>
           <Badge>{role === "coach" ? "Тренер" : "Родитель"}</Badge>
+          <NotificationBell role={role} />
         </div>
         <div className="nav-links">
           {[
@@ -299,12 +237,16 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           />
           <Route
             path="notifications"
+            element={<NotificationCentre role={role} />}
+          />
+          <Route
+            path="notifications/:notificationId"
+            element={<NotificationOpen role={role} />}
+          />
+          <Route
+            path="invitations/players/:invitationId"
             element={
-              <Resource
-                role={role}
-                path="access-notifications"
-                label="Уведомления"
-              />
+              role === "parent" ? <ParentInvitationStatus /> : <Denied />
             }
           />
           <Route
