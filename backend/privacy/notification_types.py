@@ -1,0 +1,26 @@
+"""Fixed service messages, never caller supplied child details or secrets."""
+
+MESSAGES = {
+    "access_changed": "Права доступа изменились",
+    "access_request_created": "Новый запрос доступа",
+    "access_request_approved": "Запрос доступа одобрен",
+    "access_request_rejected": "Запрос доступа отклонён",
+    "access_request_cancelled": "Запрос доступа отменён",
+    "access_request_expired": "Срок запроса доступа истёк",
+    "player_invitation_created": "Новое приглашение представителю",
+    "player_invitation_accepted": "Приглашение представителя принято",
+    "player_invitation_cancelled": "Приглашение представителя отменено",
+    "player_invitation_expired": "Срок приглашения представителя истёк",
+    "coach_invitation_created": "Новое приглашение тренеру",
+    "coach_invitation_accepted": "Приглашение тренера принято",
+    "coach_invitation_rejected": "Приглашение тренера отклонено",
+    "coach_invitation_cancelled": "Приглашение тренера отменено",
+    "coach_invitation_expired": "Срок приглашения тренера истёк",
+    "ownership_transfer_created": "Предложена передача управления",
+    "ownership_transfer_accepted": "Передача управления принята",
+    "ownership_transfer_rejected": "Передача управления отклонена",
+    "ownership_transfer_cancelled": "Передача управления отменена",
+    "ownership_transfer_expired": "Срок передачи управления истёк",
+    "assessment_published": "Опубликовано оценивание",
+    "access_revoked": "Доступ к карточке прекращён",
+}

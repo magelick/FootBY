@@ -1,0 +1,8 @@
+Django>=5.2,<5.3
+djangorestframework>=3.18,<4
+django-allauth
+argon2-cffi
+drf-spectacular
+psycopg[binary]>=3,<4
+gunicorn
+Pillow
