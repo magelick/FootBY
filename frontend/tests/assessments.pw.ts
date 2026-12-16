@@ -217,11 +217,13 @@ test("real dynamic draft, parent denial, publication, correction and separated v
   ).toEqual([1, 2, 3, 4, 5]);
   for (const width of [320, 390, 810, 1440]) {
     await parent.setViewportSize({ width, height: 900 });
-    expect(
-      await parent.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        parent.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      )
+      .toBe(true);
     await parent.screenshot({
       path: test.info().outputPath(`assessment-history-${width}.png`),
       fullPage: true,

@@ -2670,6 +2670,227 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: Внутренняя ошибка без приватных данных
       x-permissions: Только приглашения на подтверждённый email текущего аккаунта.
+  /api/v1/me/consents:
+    post:
+      operationId: me_consents_create
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Сервер выводит scope/identity/review из записи
+        оператора и документа; receipt не создаёт основание обработки или grant. Изменение
+        требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные owner/role
+        не дают прав.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptanceInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptanceInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcceptanceInputRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentReceipt'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentReceipt'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Сервер выводит scope/identity/review из записи
+        оператора и документа; receipt не создаёт основание обработки или grant.
+  /api/v1/me/data-subject-requests:
+    get:
+      operationId: me_data_subject_requests_list
+      description: Только собственные обращения с текущими полномочиями, включая stop
+        processing. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - me
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubjectRequestList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только собственные обращения с текущими полномочиями, включая
+        stop processing.
+    post:
+      operationId: me_data_subject_requests_create
+      description: Субъект или действующий проверенный представитель; срок из регламента
+        оператора. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные
+        owner/role не дают прав.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubjectRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubjectRequestRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Субъект или действующий проверенный представитель; срок из регламента
+        оператора.
   /api/v1/me/deletion-request:
     get:
       operationId: me_deletion_request_retrieve
@@ -3265,11 +3486,102 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Подтверждённая активная сессия; объект доступен только в пределах
         текущих прав.
+  /api/v1/me/player-consents/{consent_id}/revoke:
+    post:
+      operationId: me_player_consents_revoke_create
+      description: Только собственное прежнее согласие, привязанное к проверенному
+        представителю/команде/ребёнку; общие неоднозначные записи требуют оператора.
+        Отзыв только связанных legacy bases, без фиктивной privacy history. Изменение
+        требует X-CSRFToken из auth/csrf; Cookie sessionid. Переданные owner/role
+        не дают прав.
+      parameters:
+      - in: path
+        name: consent_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceInputRequest'
+        required: true
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyReceiptOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только собственное прежнее согласие, привязанное к проверенному
+        представителю/команде/ребёнку; общие неоднозначные записи требуют оператора.
+        Отзыв только связанных legacy bases, без фиктивной privacy history.
   /api/v1/me/profile:
     get:
       operationId: me_profile_retrieve
       description: Подтверждённая активная сессия; объект доступен только в пределах
         текущих прав. Ответы не кешируются.
+      parameters:
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
       tags:
       - me
       security:
@@ -3330,6 +3642,14 @@ paths:
       description: Подтверждённая активная сессия; объект доступен только в пределах
         текущих прав. Изменение требует X-CSRFToken из auth/csrf; Cookie sessionid.
         Переданные owner/role не дают прав.
+      parameters:
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - coach
+          - parent
       tags:
       - me
       requestBody:
@@ -4495,6 +4815,142 @@ paths:
           description: Внутренняя ошибка без приватных данных
       x-permissions: Текущий родительский доступ; только действующие опубликованные
         результаты, раздельно по версии и протоколу.
+  /api/v1/parent/privacy-contexts:
+    get:
+      operationId: parent_privacy_contexts_list
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Полномочия представителя независимы от отказа
+        от просмотра; без profile grant имя скрыто. Ответы не кешируются.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPrivacySubjectOutputList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Полномочия представителя независимы от отказа
+        от просмотра; без profile grant имя скрыто.
+  /api/v1/parent/privacy-contexts/{evidence_id}:
+    get:
+      operationId: parent_privacy_contexts_retrieve
+      description: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - parent
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyContextOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Только адресат/родитель с актуальным подтверждением представителя,
+        scope и основанием обработки.
   /api/v1/player-drafts:
     get:
       operationId: player_drafts_list
@@ -5705,6 +6161,78 @@ paths:
         чужой контекст скрыт. Родитель читает только published при scope assessments.
         Для записи требуется членство тренера. Только текущие опубликованные результаты,
         раздельно по версии.
+  /api/v1/privacy-documents/{document_id}:
+    get:
+      operationId: privacy_documents_retrieve
+      description: Собственный исторический receipt либо текущие полномочия для действующего
+        документа. Ответы не кешируются.
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - privacy-documents
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentOutput'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Неверные поля или состояние запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Нет активной сессии, полномочий или CSRF
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Объект не существует или скрыт текущими правами
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Метод не поддерживается
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Конфликт состояния или повтор действия
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ограничение частоты; Retry-After
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Внутренняя ошибка без приватных данных
+      x-permissions: Собственный исторический receipt либо текущие полномочия для
+        действующего документа.
   /api/v1/processing-bases:
     get:
       operationId: processing_bases_list
@@ -7623,6 +8151,21 @@ paths:
       x-permissions: Только собственный профиль; чужой UUID возвращает 404.
 components:
   schemas:
+    AcceptanceInputRequest:
+      type: object
+      properties:
+        evidence_id:
+          type: string
+          format: uuid
+        document_id:
+          type: string
+          format: uuid
+        acknowledged:
+          type: boolean
+      required:
+      - acknowledged
+      - document_id
+      - evidence_id
     AgeGroupEnum:
       enum:
       - U8
@@ -8038,15 +8581,20 @@ components:
           format: date-time
         status:
           allOf:
-          - $ref: '#/components/schemas/ConsentStatusEnum'
+          - $ref: '#/components/schemas/Status37fEnum'
           readOnly: true
         revoked_at:
           type: string
           format: date-time
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - authority_reference
+      - created_at
       - document_version
       - id
       - purpose
@@ -8056,6 +8604,72 @@ components:
       - scope_id
       - status
       - subject_id
+    ConsentReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        document_version:
+          type: string
+          readOnly: true
+        review_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status37fEnum'
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        representative_name:
+          type: string
+          readOnly: true
+        effective_status:
+          type: string
+          readOnly: true
+        document_id:
+          type: string
+          nullable: true
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        can_revoke:
+          type: boolean
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - can_revoke
+      - created_at
+      - document_id
+      - document_version
+      - effective_status
+      - expires_at
+      - id
+      - purpose
+      - representative_name
+      - review_at
+      - revoked_at
+      - source
+      - status
     ConsentRequest:
       type: object
       properties:
@@ -8091,14 +8705,6 @@ components:
       - review_at
       - scope_id
       - subject_id
-    ConsentStatusEnum:
-      enum:
-      - active
-      - revoked
-      type: string
-      description: |-
-        * `active` - Active
-        * `revoked` - Revoked
     CorrectionInputRequest:
       type: object
       properties:
@@ -8269,6 +8875,45 @@ components:
       required:
       - consequences
       - impact
+    DocumentOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        body:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        review_at:
+          type: string
+          format: date-time
+          readOnly: true
+        acceptance_enabled:
+          type: boolean
+          readOnly: true
+      required:
+      - acceptance_enabled
+      - approved_at
+      - body
+      - id
+      - purpose
+      - review_at
+      - title
+      - version
     Draft:
       type: object
       properties:
@@ -8562,16 +9207,71 @@ components:
       required:
       - id
       - status
-    KindD9dEnum:
+    KindEd6Enum:
       enum:
       - access
       - rectify
       - erase
+      - stop
       type: string
       description: |-
         * `access` - Access
         * `rectify` - Rectify
         * `erase` - Erase
+        * `stop` - Stop processing
+    LegacyReceiptOutput:
+      type: object
+      properties:
+        status:
+          type: string
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        document_version:
+          type: string
+        representative_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        review_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        effective_status:
+          type: string
+        document_id:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          type: string
+        can_revoke:
+          type: boolean
+      required:
+      - can_revoke
+      - created_at
+      - document_id
+      - document_version
+      - effective_status
+      - expires_at
+      - id
+      - purpose
+      - representative_name
+      - review_at
+      - revoked_at
+      - source
+      - status
     LifecycleOutput:
       type: object
       properties:
@@ -9111,6 +9811,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlayerMembership'
+    PaginatedPrivacySubjectOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrivacySubjectOutput'
     PaginatedRequestOutputList:
       type: object
       required:
@@ -9334,6 +10057,8 @@ components:
         education:
           type: string
           maxLength: 4000
+        search_visible:
+          type: boolean
     PatchedTeamRequest:
       type: object
       properties:
@@ -9456,6 +10181,57 @@ components:
         * `right` - Right
         * `both` - Both
         * `unknown` - Unknown
+    PrivacyContextOutput:
+      type: object
+      properties:
+        subject:
+          $ref: '#/components/schemas/PrivacySubjectOutput'
+        policy_ready:
+          type: boolean
+        can_accept:
+          type: boolean
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentOutput'
+        consents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentReceipt'
+        processing:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+      - can_accept
+      - consents
+      - documents
+      - policy_ready
+      - processing
+      - subject
+    PrivacySubjectOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        player_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        evidence_expires_at:
+          type: string
+          format: date-time
+      required:
+      - evidence_expires_at
+      - id
+      - label
+      - player_id
+      - team_id
     ProfileOutput:
       type: object
       properties:
@@ -9471,6 +10247,8 @@ components:
         education:
           type: string
           maxLength: 4000
+        search_visible:
+          type: boolean
         email:
           type: string
           format: email
@@ -9751,6 +10529,14 @@ components:
       description: |-
         * `coach` - Coach
         * `parent` - Parent
+    Status37fEnum:
+      enum:
+      - active
+      - revoked
+      type: string
+      description: |-
+        * `active` - Active
+        * `revoked` - Revoked
     Status50cEnum:
       enum:
       - measured
@@ -9770,7 +10556,10 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD9dEnum'
+          $ref: '#/components/schemas/KindEd6Enum'
+        details:
+          type: string
+          maxLength: 2000
         status:
           allOf:
           - $ref: '#/components/schemas/SubjectStatusEnum'
@@ -9806,7 +10595,10 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD9dEnum'
+          $ref: '#/components/schemas/KindEd6Enum'
+        details:
+          type: string
+          maxLength: 2000
       required:
       - kind
       - subject_id

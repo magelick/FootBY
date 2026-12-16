@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, Throttled, ValidationError
 
@@ -67,6 +68,7 @@ def visible_coaches():
             coach__email_verified_at__isnull=False,
             coach__roles__role="coach",
         )
+        .filter(Q(coach__coachprofile__search_visible=True) | Q(coach__coachprofile__isnull=True))
         .select_related("coach")
         .order_by("coach_id")
     )

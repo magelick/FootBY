@@ -406,6 +406,7 @@ export function GrantHistory({ role, path }: { role: Role; path: string }) {
             label: (
               <>
                 <strong>{g.parent_name}</strong>
+                <p>{g.child_name}</p>
                 <p>
                   {statuses[g.status]} · Выдан {date(g.granted_at)}
                 </p>
@@ -746,6 +747,7 @@ export function ParentCardPage() {
   return (
     <>
       <Link to="/parent/children">← Все разрешённые дети</Link>
+      <Link to="/parent/privacy">Согласия и приватность ребёнка</Link>
       <Button variant="outline" onClick={() => void query.refetch()}>
         Проверить актуальный доступ
       </Button>

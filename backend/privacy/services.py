@@ -122,7 +122,7 @@ def revoke_basis(actor, basis_id):
 
 
 @transaction.atomic
-def create_subject_request(actor, subject_id, kind):
+def create_subject_request(actor, subject_id, kind, details=""):
     if not domain().can_represent(actor, subject_id):
         raise PermissionDenied()
     p = policy()
@@ -130,6 +130,7 @@ def create_subject_request(actor, subject_id, kind):
         requester=actor,
         subject_id=subject_id,
         kind=kind,
+        details=details,
         policy_version=p["version"],
         due_at=timezone.now() + timedelta(days=p["request_days"]),
     )

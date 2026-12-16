@@ -28,6 +28,7 @@ from parent_access import api as g
 from parent_access import frontend as gf
 from players import api as p
 from players import frontend as pf
+from privacy import frontend as vf
 from privacy import serializers as vs
 from privacy import views as v
 from teams import frontend as tf
@@ -43,6 +44,7 @@ def register(
     request=None,
     *,
     status=200,
+    success_statuses=(),
     many=False,
     permission="Подтверждённая активная сессия; объект доступен только в пределах текущих прав.",
     parameters=(),
@@ -68,7 +70,7 @@ def register(
             if view is p.MediaView
             else {(200, "image/png"): OpenApiTypes.BINARY, **errors}
             if view is ap.PhotoView and method == "get"
-            else {status: response, **errors}
+            else {**{code: response for code in (status, *success_statuses)}, **errors}
         ),
         description=permission
         + (
@@ -362,8 +364,16 @@ def install():
         inline_serializer("CurrentRoleContext", {"role": serializers.CharField(allow_null=True)}),
     )
     register(a.RoleContextView, "post", RoleSerializer, RoleSerializer)
-    register(ap.ProfileView, "get", ap.ProfileOutput)
-    register(ap.ProfileView, "patch", ap.ProfileOutput, ap.ProfileInput)
+    register(
+        ap.ProfileView, "get", ap.ProfileOutput, parameters=[OpenApiParameter("role", str, enum=["coach", "parent"])]
+    )
+    register(
+        ap.ProfileView,
+        "patch",
+        ap.ProfileOutput,
+        ap.ProfileInput,
+        parameters=[OpenApiParameter("role", str, enum=["coach", "parent"])],
+    )
     register(ap.PhotoView, "get", OpenApiTypes.BINARY)
     register(
         ap.PhotoView,
@@ -432,6 +442,55 @@ def install():
             parameters=[team] if view == g.PlayerGrants else [],
         )
     register(g.Children, "retrieve", gf.GrantReadOutput, permission=parent)
+
+    register(
+        vf.LegacyConsentRevoke,
+        "post",
+        vf.LegacyReceiptOutput,
+        g.EvidenceInput,
+        permission="Только собственное прежнее согласие, привязанное к проверенному представителю/команде/ребёнку; общие неоднозначные записи требуют оператора. Отзыв только связанных legacy bases, без фиктивной privacy history.",
+    )
+    register(
+        vf.PrivacySubjects,
+        "get",
+        vf.PrivacySubjectOutput,
+        many=True,
+        permission=parent
+        + " Полномочия представителя независимы от отказа от просмотра; без profile grant имя скрыто.",
+    )
+    register(vf.PrivacyContext, "get", vf.PrivacyContextOutput, permission=parent)
+    register(
+        vf.DocumentRead,
+        "get",
+        vf.DocumentOutput,
+        permission="Собственный исторический receipt либо текущие полномочия для действующего документа.",
+        parameters=[OpenApiParameter("evidence_id", OpenApiTypes.UUID)],
+    )
+    register(
+        vf.RepresentativeConsent,
+        "post",
+        vf.ConsentReceipt,
+        vf.AcceptanceInput,
+        status=201,
+        success_statuses=(200,),
+        permission=parent
+        + " Сервер выводит scope/identity/review из записи оператора и документа; receipt не создаёт основание обработки или grant.",
+    )
+    register(
+        vf.OwnSubjectRequests,
+        "get",
+        vs.SubjectRequestSerializer,
+        many=True,
+        permission="Только собственные обращения с текущими полномочиями, включая stop processing.",
+    )
+    register(
+        vf.OwnSubjectRequests,
+        "post",
+        vs.SubjectRequestSerializer,
+        vs.SubjectRequestSerializer,
+        status=201,
+        permission="Субъект или действующий проверенный представитель; срок из регламента оператора.",
+    )
 
     register(
         m.ParentAssessmentList,

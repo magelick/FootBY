@@ -1,8 +1,14 @@
 from django.urls import path
 
-from . import views
+from . import frontend, views
 
 urlpatterns = [
+    path("me/player-consents/<uuid:consent_id>/revoke", frontend.LegacyConsentRevoke.as_view()),
+    path("parent/privacy-contexts", frontend.PrivacySubjects.as_view()),
+    path("parent/privacy-contexts/<uuid:evidence_id>", frontend.PrivacyContext.as_view()),
+    path("privacy-documents/<uuid:document_id>", frontend.DocumentRead.as_view()),
+    path("me/consents", frontend.RepresentativeConsent.as_view()),
+    path("me/data-subject-requests", frontend.OwnSubjectRequests.as_view()),
     path("consents", views.ConsentList.as_view()),
     path("consents/<uuid:pk>/revoke", views.ConsentRevoke.as_view()),
     path("processing-bases", views.BasisList.as_view()),

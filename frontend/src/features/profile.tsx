@@ -2,7 +2,7 @@ import { useContext } from "../app/context";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiForm, RolePicker } from "./auth";
-import { api, forgetCsrf, type User } from "../shared/api";
+import { api, forgetCsrf, type User, type Role } from "../shared/api";
 import {
   Alert,
   Button,
@@ -18,6 +18,7 @@ type Profile = {
   contact: string;
   education: string;
   has_photo: boolean;
+  search_visible: boolean;
 };
 type Impact = {
   impact: {
@@ -66,7 +67,13 @@ function Avatar({ version }: { version: number }) {
     <Skeleton />
   );
 }
-export function ProfileSettings({ user }: { user: User }) {
+export function ProfileSettings({
+  user,
+  role = user.role_context ?? user.roles[0] ?? "parent",
+}: {
+  user: User;
+  role?: Role;
+}) {
   const qc = useQueryClient();
   const [saved, setSaved] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
@@ -76,8 +83,9 @@ export function ProfileSettings({ user }: { user: User }) {
   const [confirm, setConfirm] = useState(false);
   const [impactOpen, setImpactOpen] = useState(false);
   const profile = useQuery({
-    queryKey: ["profile"],
-    queryFn: ({ signal }) => api<Profile>("me/profile", { signal }),
+    queryKey: ["profile", role],
+    queryFn: ({ signal }) =>
+      api<Profile>(`me/profile?role=${role}`, { signal }),
   });
   const impact = useQuery({
     queryKey: ["deletion-impact"],
@@ -147,13 +155,13 @@ export function ProfileSettings({ user }: { user: User }) {
                 profile.data.contact +
                 profile.data.education
               }
-              path="me/profile"
+              path={`me/profile?role=${role}`}
               method="PATCH"
               fields={[
                 { name: "first_name", label: "Имя" },
                 { name: "last_name", label: "Фамилия" },
                 { name: "contact", label: "Контакт", required: false },
-                ...(user.roles.includes("coach")
+                ...(role === "coach"
                   ? [
                       {
                         name: "education",
@@ -176,7 +184,37 @@ export function ProfileSettings({ user }: { user: User }) {
               }}
             />
             {saved && <p role="status">Профиль сохранён</p>}
-            {user.roles.includes("coach") && (
+            {role === "coach" && (
+              <section>
+                <h3>Видимость профиля тренера</h3>
+                <p>
+                  Ваш выбор действует вместе с одобрением оператора справочника.
+                </p>
+                <ApiForm
+                  key={String(profile.data.search_visible)}
+                  path="me/profile?role=coach"
+                  method="PATCH"
+                  fields={[
+                    {
+                      name: "search_visible",
+                      label: "Видимость в поиске родителей",
+                      options: [
+                        { value: "true", label: "Доступен в поиске" },
+                        { value: "false", label: "Скрыт из поиска" },
+                      ],
+                    },
+                  ]}
+                  defaults={{
+                    search_visible: String(profile.data.search_visible),
+                  }}
+                  submit="Сохранить видимость"
+                  onSuccess={() =>
+                    void qc.invalidateQueries({ queryKey: ["profile"] })
+                  }
+                />
+              </section>
+            )}
+            {role === "coach" && (
               <div>
                 {profile.data.has_photo && (
                   <Avatar key={version} version={version} />

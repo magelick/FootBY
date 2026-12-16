@@ -43,7 +43,7 @@ def main():
         FOOTBY_PRIVATE_MEDIA_ROOT=str(report.parent / (report.stem + "-media")),
         FOOTBY_PRIVACY_DOMAIN="accounts.privacy_domain.AccountDomain",
         FOOTBY_PRIVACY_POLICY=json.dumps(
-            {"version": "synthetic-fe02-browser-only", "request_days": 7, "purposes": ["profile", "photo", "assessment"], "documents": ["synthetic-fe05-browser-only"]}
+            {"version": "synthetic-fe02-browser-only", "request_days": 7, "purposes": ["profile", "photo", "assessment"], "documents": ["synthetic-fe05-browser-only", "synthetic-fe08-v1"]}
         ),
     )
     server = None
@@ -57,7 +57,7 @@ def main():
             env=env,
             check=True,
         )
-        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach']),('assess-coach',['coach']),('assess-parent',['parent']),('access-coach',['coach']),('access-parent',['parent']),('access-invite',['parent']),('access-stranger',['parent']),('access-scope',['parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
+        seed = "from accounts.models import CustomUser,UserRole,CoachProfile,ParentProfile; from django.utils import timezone\nfor name,roles in [('coach',['coach']),('parent',['parent']),('dual',['coach','parent']),('reset',['coach']),('delete',['coach']),('profile',['coach']),('team-create',['coach']),('teams',['coach']),('teams-other',['coach']),('assistant',['coach']),('paging',['coach']),('handover-owner',['coach']),('handover-recipient',['coach']),('handover-stranger',['coach']),('players',['coach']),('players-other',['coach']),('operator',['coach']),('assess-coach',['coach']),('assess-parent',['parent']),('access-coach',['coach']),('access-parent',['parent']),('access-invite',['parent']),('access-stranger',['parent']),('access-scope',['parent']),('privacy-coach',['coach']),('privacy-parent',['parent']),('privacy-dual',['coach','parent']),('privacy-legacy',['parent']),('privacy-history',['parent'])]:\n u=CustomUser.objects.create_user(email=name+'@example.test',password='Synthetic-Only-583!',first_name='Test',last_name='User',status='active',email_verified_at=timezone.now())\n for role in roles:\n  UserRole.objects.create(user=u,role=role)\n  (CoachProfile if role=='coach' else ParentProfile).objects.create(user=u)\n"
         seed += """
 from teams.services import create_team, invite, resolve_invitation
 from tests.test_fe03 import child
@@ -158,6 +158,50 @@ assessment_services.publish(assessment_services.create(access_coach,access_child
 AccessEvidence.objects.create(parent=CustomUser.objects.get(email='access-scope@example.test'),team_id=access_team.pk,player_id=access_child.pk,verification='synthetic-fe07-partial-proof',basis='synthetic-fe07-only',scope=['assessments'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
 for email in ['access-parent@example.test','access-invite@example.test']:
  AccessEvidence.objects.create(parent=CustomUser.objects.get(email=email),team_id=access_team.pk,player_id=access_child.pk,verification='synthetic-fe07-proof',basis='synthetic-fe07-only',scope=['profile','media'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+privacy_coach=CustomUser.objects.get(email='privacy-coach@example.test')
+privacy_parent=CustomUser.objects.get(email='privacy-parent@example.test')
+privacy_dual=CustomUser.objects.get(email='privacy-dual@example.test')
+CoachProfile.objects.filter(user=privacy_dual).update(contact='Synthetic coach contact',education='Synthetic coach education')
+ParentProfile.objects.filter(user=privacy_dual).update(contact='Synthetic parent contact')
+CoachDirectory.objects.create(coach=privacy_dual,listed=True,approved_by=operator)
+privacy_team=create_team(privacy_coach,{'name':'FE08 team'})
+privacy_first=child(privacy_team,privacy_coach,'Privacy first')
+privacy_second=child(privacy_team,privacy_coach,'Privacy second')
+privacy_third=child(privacy_team,privacy_coach,'Privacy foreign')
+photo_basis=basis(privacy_team,operator,'photo',privacy_first)
+basis(privacy_team,operator,'assessment',privacy_first)
+uploader.force_authenticate(privacy_coach)
+uploader.post(f'/api/v1/players/{privacy_first.pk}/photo',{'file':image_upload()},format='multipart')
+PrivacyBasis.objects.create(subject_id=privacy_first.pk,scope_id=privacy_team.pk,purpose='photo',kind='other',document_version='synthetic-fe08-v1',reference='synthetic-historical-withdrawal',recorded_by=operator,valid_until=timezone.now()+timedelta(days=1),review_at=timezone.now()+timedelta(days=1),revoked_at=timezone.now())
+for index,p in enumerate([privacy_first,privacy_second]):
+ e=AccessEvidence.objects.create(parent=privacy_parent,team_id=privacy_team.pk,player_id=p.pk,verification=f'synthetic-privacy-proof-{index}',basis='synthetic-fe08-only',scope=['profile','assessments','media'] if index==0 else ['profile'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+ grant_access(privacy_coach,privacy_parent,e)
+privacy_data=input_data(str(privacy_team.pk),version1,protocols1)
+privacy_data['tested_on']=date(2026,6,14)
+assessment_services.publish(assessment_services.create(privacy_coach,privacy_first.pk,privacy_data).pk,privacy_coach)
+from tests.test_fe08 import document
+privacy_doc=document({'admin':operator})
+from players.models import RepresentativeVerification, Consent as PlayerConsent, ProcessingBasis as PlayerBasis
+legacy_parent=CustomUser.objects.get(email='privacy-legacy@example.test')
+legacy_team=create_team(privacy_coach,{'name':'FE08 legacy'})
+legacy_child=child(legacy_team,privacy_coach,'Legacy child')
+legacy_verification=RepresentativeVerification.objects.create(representative=legacy_parent,status='verified',verified_at=timezone.now(),expires_at=timezone.now()+timedelta(days=1),evidence_reference='synthetic-legacy-verification')
+legacy_consent=PlayerConsent.objects.create(purpose='photo',document_version='legacy-synthetic-v1',granted_by=legacy_parent,verification=legacy_verification,granted_at=timezone.now(),evidence_reference='synthetic-legacy-consent')
+PlayerBasis.objects.create(team=legacy_team,player=legacy_child,purpose='photo',basis_type='consent',document_version=legacy_consent.document_version,approved_by=operator,consent=legacy_consent,evidence_reference='synthetic-legacy-approval',valid_from=timezone.now())
+uploader.force_authenticate(privacy_coach)
+uploader.post(f'/api/v1/players/{legacy_child.pk}/photo',{'file':image_upload()},format='multipart')
+legacy_evidence=AccessEvidence.objects.create(parent=legacy_parent,team_id=legacy_team.pk,player_id=legacy_child.pk,verification='synthetic-legacy-current-operator',basis='synthetic-legacy-only',scope=['profile','media'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+grant_access(privacy_coach,legacy_parent,legacy_evidence)
+history_parent=CustomUser.objects.get(email='privacy-history@example.test')
+history_team=create_team(privacy_coach,{'name':'FE08 archived'})
+history_child=child(history_team,privacy_coach,'Archived private child')
+history_evidence=AccessEvidence.objects.create(parent=history_parent,team_id=history_team.pk,player_id=history_child.pk,verification='synthetic-history-proof',basis='synthetic-history-only',scope=['profile'],verified_by=operator,expires_at=timezone.now()+timedelta(days=1))
+grant_access(privacy_coach,history_parent,history_evidence)
+from privacy.services import grant_consent
+from teams.services import archive_team
+grant_consent(operator,dict(representative=history_parent,subject_id=history_child.pk,scope_id=history_team.pk,purpose='photo',document_version=privacy_doc.version,authority_reference=history_evidence.verification,review_at=privacy_doc.review_at))
+archive_team(history_team.pk,privacy_coach,'Synthetic archival only')
+
 PlayerAccessRequest.objects.create(parent=CustomUser.objects.get(email='parent@example.test'),target_coach=owner,expires_at=timezone.now()+timedelta(days=1))
 """
         subprocess.run(

@@ -1,4 +1,10 @@
 import {
+  ParentHome,
+  PrivacyLinks,
+  PrivacyRequests,
+  ConsentPage,
+} from "../features/privacy";
+import {
   AccessRequests,
   PlayerAccess,
   ParentChildren,
@@ -257,21 +263,7 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           />
           <Route
             index
-            element={
-              role === "coach" ? (
-                <CoachDashboard />
-              ) : (
-                <section className="card">
-                  <h2>Начните с доступа к ребёнку</h2>
-                  <p>
-                    Доступные карточки появляются после проверки полномочий.
-                  </p>
-                  <Link className="button primary" to="/parent/children">
-                    Доступные дети
-                  </Link>
-                </section>
-              )
-            }
+            element={role === "coach" ? <CoachDashboard /> : <ParentHome />}
           />
           <Route
             path="teams/:teamId"
@@ -288,6 +280,14 @@ function Workspace({ user, role }: { user: User; role: Role }) {
           <Route
             path="teams"
             element={role === "coach" ? <TeamsList /> : <Denied />}
+          />
+          <Route
+            path="privacy"
+            element={role === "parent" ? <PrivacyLinks /> : <Denied />}
+          />
+          <Route
+            path="privacy/:evidenceId"
+            element={role === "parent" ? <ConsentPage /> : <Denied />}
           />
           <Route
             path="children"
@@ -312,7 +312,11 @@ function Workspace({ user, role }: { user: User; role: Role }) {
             element={
               <section className="card">
                 <h2>Настройки</h2>
-                <ProfileSettings user={user} />
+                <div className="grid-two">
+                  <ProfileSettings user={user} role={role} />
+                  {role === "parent" && <PrivacyLinks />}
+                  <PrivacyRequests user={user} role={role} />
+                </div>
                 <Field label="Рабочее пространство">
                   <Select
                     value={role}

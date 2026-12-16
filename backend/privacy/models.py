@@ -1,7 +1,9 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class Record(models.Model):
@@ -42,7 +44,11 @@ class ProcessingBasis(Record):
 class DataSubjectRequest(Record):
     requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="subject_requests")
     subject_id = models.UUIDField()
-    kind = models.CharField(max_length=16, choices=[("access", "Access"), ("rectify", "Rectify"), ("erase", "Erase")])
+    kind = models.CharField(
+        max_length=16,
+        choices=[("access", "Access"), ("rectify", "Rectify"), ("erase", "Erase"), ("stop", "Stop processing")],
+    )
+    details = models.CharField(max_length=2000, blank=True)
     policy_version = models.CharField(max_length=80)
     due_at = models.DateTimeField()
     status = models.CharField(
@@ -93,3 +99,44 @@ class Notification(Record):
 
     class Meta:
         constraints = (models.UniqueConstraint(fields=["recipient", "event_key"], name="unique_recipient_event"),)
+
+
+class InformationDocument(Record):
+    """Versioned operator text; never generated or approved by a public client."""
+
+    purpose = models.CharField(max_length=80)
+    version = models.CharField(max_length=80)
+    title = models.CharField(max_length=240)
+    body = models.TextField()
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    approved_at = models.DateTimeField()
+    review_at = models.DateTimeField()
+    acceptance_enabled = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(fields=["purpose", "version"], name="unique_information_document_version"),
+        )
+
+    def clean(self):
+        super().clean()
+        original = type(self).objects.filter(pk=self.pk).first()
+        immutable = ("purpose", "version", "title", "body", "approved_by_id", "approved_at", "review_at")
+        if original and any(getattr(original, k) != getattr(self, k) for k in immutable):
+            raise ValidationError("Версия документа неизменна; создайте новую версию")
+        if not self.approved_by_id or not self.approved_at or not self.review_at:
+            return  # full_clean validates required fields; admin sets approval on save.
+        if not original and (
+            not self.title.strip()
+            or not self.body.strip()
+            or not self.approved_by.is_active
+            or not self.approved_by.is_staff
+            or not self.approved_by.has_perm("privacy.add_informationdocument")
+            or self.approved_at > timezone.now()
+            or self.review_at <= self.approved_at
+        ):
+            raise ValidationError("Требуется действительное одобрение оператора и срок перепроверки")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

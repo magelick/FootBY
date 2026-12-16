@@ -28,8 +28,9 @@ class ConsentSerializer(StrictSerializer):
             "review_at",
             "status",
             "revoked_at",
+            "created_at",
         )
-        read_only_fields = ("id", "status", "revoked_at")
+        read_only_fields = ("id", "status", "revoked_at", "created_at")
 
 
 class BasisSerializer(StrictSerializer):
@@ -54,7 +55,7 @@ class BasisSerializer(StrictSerializer):
 class SubjectRequestSerializer(StrictSerializer):
     class Meta:
         model = DataSubjectRequest
-        fields = ("id", "subject_id", "kind", "status", "due_at", "policy_version", "resolved_at", "result")
+        fields = ("id", "subject_id", "kind", "details", "status", "due_at", "policy_version", "resolved_at", "result")
         read_only_fields = ("id", "status", "due_at", "policy_version", "resolved_at", "result")
 
 
